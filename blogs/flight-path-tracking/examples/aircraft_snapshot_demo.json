@@ -1,0 +1,528 @@
+{
+  "updated_utc": "2026-11-22T06:26:32.072838+00:00",
+  "sample_notice": "Fully synthetic preview data. Aircraft identifiers, callsigns, tracks, timestamps, and signal metrics are fabricated and do not correspond to real flights or a receiver location.",
+  "aircraft": [
+    {
+      "icao": "D00001",
+      "position": {
+        "timestamp_unix": 1795328792.072838,
+        "timestamp_utc": "2026-11-22T06:26:32.072838+00:00",
+        "latitude": 38.86,
+        "longitude": -98.25,
+        "altitude_ft": 11100
+      },
+      "track": [
+        {
+          "timestamp_unix": 1795328692.072838,
+          "timestamp_utc": "2026-11-22T06:24:52.072838+00:00",
+          "latitude": 38.8,
+          "longitude": -98.38,
+          "altitude_ft": 9500
+        },
+        {
+          "timestamp_unix": 1795328703.183949,
+          "timestamp_utc": "2026-11-22T06:25:03.183949+00:00",
+          "latitude": 38.806667,
+          "longitude": -98.365556,
+          "altitude_ft": 9675
+        },
+        {
+          "timestamp_unix": 1795328714.29506,
+          "timestamp_utc": "2026-11-22T06:25:14.295060+00:00",
+          "latitude": 38.813333,
+          "longitude": -98.351111,
+          "altitude_ft": 9850
+        },
+        {
+          "timestamp_unix": 1795328725.406171,
+          "timestamp_utc": "2026-11-22T06:25:25.406171+00:00",
+          "latitude": 38.82,
+          "longitude": -98.336667,
+          "altitude_ft": 10025
+        },
+        {
+          "timestamp_unix": 1795328736.517282,
+          "timestamp_utc": "2026-11-22T06:25:36.517282+00:00",
+          "latitude": 38.826667,
+          "longitude": -98.322222,
+          "altitude_ft": 10200
+        },
+        {
+          "timestamp_unix": 1795328747.628394,
+          "timestamp_utc": "2026-11-22T06:25:47.628394+00:00",
+          "latitude": 38.833333,
+          "longitude": -98.307778,
+          "altitude_ft": 10400
+        },
+        {
+          "timestamp_unix": 1795328758.739505,
+          "timestamp_utc": "2026-11-22T06:25:58.739505+00:00",
+          "latitude": 38.84,
+          "longitude": -98.293333,
+          "altitude_ft": 10575
+        },
+        {
+          "timestamp_unix": 1795328769.850616,
+          "timestamp_utc": "2026-11-22T06:26:09.850616+00:00",
+          "latitude": 38.846667,
+          "longitude": -98.278889,
+          "altitude_ft": 10750
+        },
+        {
+          "timestamp_unix": 1795328780.961727,
+          "timestamp_utc": "2026-11-22T06:26:20.961727+00:00",
+          "latitude": 38.853333,
+          "longitude": -98.264444,
+          "altitude_ft": 10925
+        },
+        {
+          "timestamp_unix": 1795328792.072838,
+          "timestamp_utc": "2026-11-22T06:26:32.072838+00:00",
+          "latitude": 38.86,
+          "longitude": -98.25,
+          "altitude_ft": 11100
+        }
+      ],
+      "last_seen_unix": 1795328792.072838,
+      "last_seen_utc": "2026-11-22T06:26:32.072838+00:00",
+      "num_msgs": 23,
+      "altitude": 11100,
+      "speed": 248,
+      "heading": 58,
+      "vertical_rate": 900,
+      "snr": 12.8,
+      "df": 17,
+      "latitude": 38.86,
+      "longitude": -98.25,
+      "callsign": "DEMO01"
+    },
+    {
+      "icao": "D00002",
+      "position": {
+        "timestamp_unix": 1795328792.072838,
+        "timestamp_utc": "2026-11-22T06:26:32.072838+00:00",
+        "latitude": 39.03,
+        "longitude": -98.04,
+        "altitude_ft": 25900
+      },
+      "track": [
+        {
+          "timestamp_unix": 1795328704.072838,
+          "timestamp_utc": "2026-11-22T06:25:04.072838+00:00",
+          "latitude": 39.11,
+          "longitude": -97.92,
+          "altitude_ft": 26500
+        },
+        {
+          "timestamp_unix": 1795328715.072838,
+          "timestamp_utc": "2026-11-22T06:25:15.072838+00:00",
+          "latitude": 39.1,
+          "longitude": -97.935,
+          "altitude_ft": 26425
+        },
+        {
+          "timestamp_unix": 1795328726.072838,
+          "timestamp_utc": "2026-11-22T06:25:26.072838+00:00",
+          "latitude": 39.09,
+          "longitude": -97.95,
+          "altitude_ft": 26350
+        },
+        {
+          "timestamp_unix": 1795328737.072838,
+          "timestamp_utc": "2026-11-22T06:25:37.072838+00:00",
+          "latitude": 39.08,
+          "longitude": -97.965,
+          "altitude_ft": 26275
+        },
+        {
+          "timestamp_unix": 1795328748.072838,
+          "timestamp_utc": "2026-11-22T06:25:48.072838+00:00",
+          "latitude": 39.07,
+          "longitude": -97.98,
+          "altitude_ft": 26200
+        },
+        {
+          "timestamp_unix": 1795328759.072838,
+          "timestamp_utc": "2026-11-22T06:25:59.072838+00:00",
+          "latitude": 39.06,
+          "longitude": -97.995,
+          "altitude_ft": 26125
+        },
+        {
+          "timestamp_unix": 1795328770.072838,
+          "timestamp_utc": "2026-11-22T06:26:10.072838+00:00",
+          "latitude": 39.05,
+          "longitude": -98.01,
+          "altitude_ft": 26050
+        },
+        {
+          "timestamp_unix": 1795328781.072838,
+          "timestamp_utc": "2026-11-22T06:26:21.072838+00:00",
+          "latitude": 39.04,
+          "longitude": -98.025,
+          "altitude_ft": 25975
+        },
+        {
+          "timestamp_unix": 1795328792.072838,
+          "timestamp_utc": "2026-11-22T06:26:32.072838+00:00",
+          "latitude": 39.03,
+          "longitude": -98.04,
+          "altitude_ft": 25900
+        }
+      ],
+      "last_seen_unix": 1795328792.072838,
+      "last_seen_utc": "2026-11-22T06:26:32.072838+00:00",
+      "num_msgs": 17,
+      "altitude": 25900,
+      "speed": 274,
+      "heading": 235,
+      "vertical_rate": -600,
+      "snr": 21.4,
+      "df": 17,
+      "latitude": 39.03,
+      "longitude": -98.04,
+      "callsign": "DEMO02"
+    },
+    {
+      "icao": "D00003",
+      "position": {
+        "timestamp_unix": 1795328792.072838,
+        "timestamp_utc": "2026-11-22T06:26:32.072838+00:00",
+        "latitude": 38.96,
+        "longitude": -97.83,
+        "altitude_ft": 35100
+      },
+      "track": [
+        {
+          "timestamp_unix": 1795328684.072838,
+          "timestamp_utc": "2026-11-22T06:24:44.072838+00:00",
+          "latitude": 38.88,
+          "longitude": -97.88,
+          "altitude_ft": 34700
+        },
+        {
+          "timestamp_unix": 1795328699.501409,
+          "timestamp_utc": "2026-11-22T06:24:59.501409+00:00",
+          "latitude": 38.891429,
+          "longitude": -97.872857,
+          "altitude_ft": 34750
+        },
+        {
+          "timestamp_unix": 1795328714.929981,
+          "timestamp_utc": "2026-11-22T06:25:14.929981+00:00",
+          "latitude": 38.902857,
+          "longitude": -97.865714,
+          "altitude_ft": 34825
+        },
+        {
+          "timestamp_unix": 1795328730.358552,
+          "timestamp_utc": "2026-11-22T06:25:30.358552+00:00",
+          "latitude": 38.914286,
+          "longitude": -97.858571,
+          "altitude_ft": 34875
+        },
+        {
+          "timestamp_unix": 1795328745.787124,
+          "timestamp_utc": "2026-11-22T06:25:45.787124+00:00",
+          "latitude": 38.925714,
+          "longitude": -97.851429,
+          "altitude_ft": 34925
+        },
+        {
+          "timestamp_unix": 1795328761.215695,
+          "timestamp_utc": "2026-11-22T06:26:01.215695+00:00",
+          "latitude": 38.937143,
+          "longitude": -97.844286,
+          "altitude_ft": 34975
+        },
+        {
+          "timestamp_unix": 1795328776.644267,
+          "timestamp_utc": "2026-11-22T06:26:16.644267+00:00",
+          "latitude": 38.948571,
+          "longitude": -97.837143,
+          "altitude_ft": 35050
+        },
+        {
+          "timestamp_unix": 1795328792.072838,
+          "timestamp_utc": "2026-11-22T06:26:32.072838+00:00",
+          "latitude": 38.96,
+          "longitude": -97.83,
+          "altitude_ft": 35100
+        }
+      ],
+      "last_seen_unix": 1795328792.072838,
+      "last_seen_utc": "2026-11-22T06:26:32.072838+00:00",
+      "num_msgs": 12,
+      "altitude": 35100,
+      "speed": 191,
+      "heading": 20,
+      "vertical_rate": 300,
+      "snr": 17.6,
+      "df": 17,
+      "latitude": 38.96,
+      "longitude": -97.83,
+      "callsign": "DEMO03"
+    },
+    {
+      "icao": "D00004",
+      "position": {
+        "timestamp_unix": 1795328792.072838,
+        "timestamp_utc": "2026-11-22T06:26:32.072838+00:00",
+        "latitude": 39.25,
+        "longitude": -98.56,
+        "altitude_ft": 18700
+      },
+      "track": [
+        {
+          "timestamp_unix": 1795328696.072838,
+          "timestamp_utc": "2026-11-22T06:24:56.072838+00:00",
+          "latitude": 39.17,
+          "longitude": -98.68,
+          "altitude_ft": 17900
+        },
+        {
+          "timestamp_unix": 1795328708.072838,
+          "timestamp_utc": "2026-11-22T06:25:08.072838+00:00",
+          "latitude": 39.18,
+          "longitude": -98.665,
+          "altitude_ft": 18000
+        },
+        {
+          "timestamp_unix": 1795328720.072838,
+          "timestamp_utc": "2026-11-22T06:25:20.072838+00:00",
+          "latitude": 39.19,
+          "longitude": -98.65,
+          "altitude_ft": 18100
+        },
+        {
+          "timestamp_unix": 1795328732.072838,
+          "timestamp_utc": "2026-11-22T06:25:32.072838+00:00",
+          "latitude": 39.2,
+          "longitude": -98.635,
+          "altitude_ft": 18200
+        },
+        {
+          "timestamp_unix": 1795328744.072838,
+          "timestamp_utc": "2026-11-22T06:25:44.072838+00:00",
+          "latitude": 39.21,
+          "longitude": -98.62,
+          "altitude_ft": 18300
+        },
+        {
+          "timestamp_unix": 1795328756.072838,
+          "timestamp_utc": "2026-11-22T06:25:56.072838+00:00",
+          "latitude": 39.22,
+          "longitude": -98.605,
+          "altitude_ft": 18400
+        },
+        {
+          "timestamp_unix": 1795328768.072838,
+          "timestamp_utc": "2026-11-22T06:26:08.072838+00:00",
+          "latitude": 39.23,
+          "longitude": -98.59,
+          "altitude_ft": 18500
+        },
+        {
+          "timestamp_unix": 1795328780.072838,
+          "timestamp_utc": "2026-11-22T06:26:20.072838+00:00",
+          "latitude": 39.24,
+          "longitude": -98.575,
+          "altitude_ft": 18600
+        },
+        {
+          "timestamp_unix": 1795328792.072838,
+          "timestamp_utc": "2026-11-22T06:26:32.072838+00:00",
+          "latitude": 39.25,
+          "longitude": -98.56,
+          "altitude_ft": 18700
+        }
+      ],
+      "last_seen_unix": 1795328792.072838,
+      "last_seen_utc": "2026-11-22T06:26:32.072838+00:00",
+      "num_msgs": 31,
+      "altitude": 18700,
+      "speed": 292,
+      "heading": 55,
+      "vertical_rate": 600,
+      "snr": 14.3,
+      "df": 17,
+      "latitude": 39.25,
+      "longitude": -98.56,
+      "callsign": "DEMO04"
+    },
+    {
+      "icao": "D00005",
+      "position": {
+        "timestamp_unix": 1795328792.072838,
+        "timestamp_utc": "2026-11-22T06:26:32.072838+00:00",
+        "latitude": 38.59,
+        "longitude": -98.43,
+        "altitude_ft": 6896
+      },
+      "track": [
+        {
+          "timestamp_unix": 1795328696.072838,
+          "timestamp_utc": "2026-11-22T06:24:56.072838+00:00",
+          "latitude": 38.53,
+          "longitude": -98.51,
+          "altitude_ft": 7200
+        },
+        {
+          "timestamp_unix": 1795328708.072838,
+          "timestamp_utc": "2026-11-22T06:25:08.072838+00:00",
+          "latitude": 38.5375,
+          "longitude": -98.5,
+          "altitude_ft": 7162
+        },
+        {
+          "timestamp_unix": 1795328720.072838,
+          "timestamp_utc": "2026-11-22T06:25:20.072838+00:00",
+          "latitude": 38.545,
+          "longitude": -98.49,
+          "altitude_ft": 7124
+        },
+        {
+          "timestamp_unix": 1795328732.072838,
+          "timestamp_utc": "2026-11-22T06:25:32.072838+00:00",
+          "latitude": 38.5525,
+          "longitude": -98.48,
+          "altitude_ft": 7086
+        },
+        {
+          "timestamp_unix": 1795328744.072838,
+          "timestamp_utc": "2026-11-22T06:25:44.072838+00:00",
+          "latitude": 38.56,
+          "longitude": -98.47,
+          "altitude_ft": 7048
+        },
+        {
+          "timestamp_unix": 1795328756.072838,
+          "timestamp_utc": "2026-11-22T06:25:56.072838+00:00",
+          "latitude": 38.5675,
+          "longitude": -98.46,
+          "altitude_ft": 7010
+        },
+        {
+          "timestamp_unix": 1795328768.072838,
+          "timestamp_utc": "2026-11-22T06:26:08.072838+00:00",
+          "latitude": 38.575,
+          "longitude": -98.45,
+          "altitude_ft": 6972
+        },
+        {
+          "timestamp_unix": 1795328780.072838,
+          "timestamp_utc": "2026-11-22T06:26:20.072838+00:00",
+          "latitude": 38.5825,
+          "longitude": -98.44,
+          "altitude_ft": 6934
+        },
+        {
+          "timestamp_unix": 1795328792.072838,
+          "timestamp_utc": "2026-11-22T06:26:32.072838+00:00",
+          "latitude": 38.59,
+          "longitude": -98.43,
+          "altitude_ft": 6896
+        }
+      ],
+      "last_seen_unix": 1795328792.072838,
+      "last_seen_utc": "2026-11-22T06:26:32.072838+00:00",
+      "num_msgs": 42,
+      "altitude": 6896,
+      "speed": 228,
+      "heading": 47,
+      "vertical_rate": -200,
+      "snr": 9.6,
+      "df": 17,
+      "latitude": 38.59,
+      "longitude": -98.43,
+      "callsign": "DEMO05"
+    },
+    {
+      "icao": "D00006",
+      "position": {
+        "timestamp_unix": 1795328792.072838,
+        "timestamp_utc": "2026-11-22T06:26:32.072838+00:00",
+        "latitude": 39.4,
+        "longitude": -97.88,
+        "altitude_ft": 30000
+      },
+      "track": [
+        {
+          "timestamp_unix": 1795328696.072838,
+          "timestamp_utc": "2026-11-22T06:24:56.072838+00:00",
+          "latitude": 39.48,
+          "longitude": -98.0,
+          "altitude_ft": 30000
+        },
+        {
+          "timestamp_unix": 1795328708.072838,
+          "timestamp_utc": "2026-11-22T06:25:08.072838+00:00",
+          "latitude": 39.47,
+          "longitude": -97.985,
+          "altitude_ft": 30000
+        },
+        {
+          "timestamp_unix": 1795328720.072838,
+          "timestamp_utc": "2026-11-22T06:25:20.072838+00:00",
+          "latitude": 39.46,
+          "longitude": -97.97,
+          "altitude_ft": 30000
+        },
+        {
+          "timestamp_unix": 1795328732.072838,
+          "timestamp_utc": "2026-11-22T06:25:32.072838+00:00",
+          "latitude": 39.45,
+          "longitude": -97.955,
+          "altitude_ft": 30000
+        },
+        {
+          "timestamp_unix": 1795328744.072838,
+          "timestamp_utc": "2026-11-22T06:25:44.072838+00:00",
+          "latitude": 39.44,
+          "longitude": -97.94,
+          "altitude_ft": 30000
+        },
+        {
+          "timestamp_unix": 1795328756.072838,
+          "timestamp_utc": "2026-11-22T06:25:56.072838+00:00",
+          "latitude": 39.43,
+          "longitude": -97.925,
+          "altitude_ft": 30000
+        },
+        {
+          "timestamp_unix": 1795328768.072838,
+          "timestamp_utc": "2026-11-22T06:26:08.072838+00:00",
+          "latitude": 39.42,
+          "longitude": -97.91,
+          "altitude_ft": 30000
+        },
+        {
+          "timestamp_unix": 1795328780.072838,
+          "timestamp_utc": "2026-11-22T06:26:20.072838+00:00",
+          "latitude": 39.41,
+          "longitude": -97.895,
+          "altitude_ft": 30000
+        },
+        {
+          "timestamp_unix": 1795328792.072838,
+          "timestamp_utc": "2026-11-22T06:26:32.072838+00:00",
+          "latitude": 39.4,
+          "longitude": -97.88,
+          "altitude_ft": 30000
+        }
+      ],
+      "last_seen_unix": 1795328792.072838,
+      "last_seen_utc": "2026-11-22T06:26:32.072838+00:00",
+      "num_msgs": 19,
+      "altitude": 30000,
+      "speed": 286,
+      "heading": 130,
+      "vertical_rate": 0,
+      "snr": 24.1,
+      "df": 17,
+      "latitude": 39.4,
+      "longitude": -97.88,
+      "callsign": "DEMO06"
+    }
+  ]
+}

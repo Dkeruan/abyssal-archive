@@ -1,0 +1,18 @@
+node_modules/
+dist/
+.DS_Store
+.impeccable/
+.env
+.env.*
+!.env.example
+/DESIGN.md
+/design/
+/assets/optimized/README.md
+/assets/optimized/doromo_icon.webp
+/assets/optimized/repp_icon.webp
+/blogs/flight-path-tracking/dashboard/README.md
+
+# Exclude unused source originals and the locally supplied track from release.
+/assets/*.jpg
+/assets/*.png
+/assets/*.mp3

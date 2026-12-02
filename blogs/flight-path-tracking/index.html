@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#07121c" />
+    <meta name="description" content="A practical walkthrough of building a local ADS-B flight tracker with RTL-SDR, GNU Radio, Python, and a browser dashboard." />
+    <title>Building a Local ADS-B Flight Tracker with RTL-SDR and GNU Radio — Daniel Ruan</title>
+    <link rel="stylesheet" href="../../styles.css" />
+    <link rel="stylesheet" href="../article.css" />
+  </head>
+  <body class="archive-page blog-article-page">
+    <a class="skip-link" href="#main">Skip to article</a>
+    <header class="site-header archive-header article-header">
+      <a class="brand" href="../../index.html#surface" aria-label="Daniel Ruan, main page">
+        <span class="brand-mark" aria-hidden="true">DR</span>
+        <span class="brand-copy"><strong>Daniel Ruan</strong><small>PERSONAL PORTFOLIO</small></span>
+      </a>
+      <nav class="site-nav" aria-label="Page navigation">
+        <a href="../../index.html#projects">Featured projects</a>
+        <a href="../../blogs/">All blogs</a>
+      </nav>
+      <div class="header-tools"><a class="archive-home-link" href="../../index.html#blog">Featured blogs ↗</a></div>
+    </header>
+    <main id="main" class="article-main">
+      <nav class="blog-post-breadcrumb" aria-label="Breadcrumb">
+        <ol><li><a href="../../blogs/">All blogs</a></li><li class="breadcrumb-separator" aria-hidden="true">/</li><li><span aria-current="page">Flight Tracker</span></li></ol>
+      </nav>
+      <article class="blog-post">
+        <header class="blog-post-header">
+          <h1>Building a Local ADS-B Flight Tracker with RTL-SDR and GNU Radio</h1>
+          <p class="blog-post-dek">From a 1090 MHz broadcast to an aircraft on a local map: how I built a receive-only tracker and what I learned at each step.</p>
+          <a class="post-repo-link" href="https://github.com/Dkeruan/RTL-SDR-Flight-Tracker" target="_blank" rel="noreferrer">Project repository ↗</a>
+        </header>
+        <div class="blog-post-content">
+          <h2>1. Intro</h2>
+<p>I started this project with one question: how does an aircraft’s radio broadcast turn into a plane moving on a map? I built a receive-only tracker using an RTL-SDR Blog V4L, GNU Radio’s <code>gr-adsb</code> blocks, a small Python collector, and a browser dashboard.</p>
+<p>It now works as a local <strong>2D</strong> dashboard. I’ll walk through how each part contributes to that picture.</p>
+<h2>2. Demo dashboard</h2>
+<p>Before diving into the radio details, take the dashboard for a spin. It uses six fully synthetic aircraft, so feel free to click around. Select an aircraft from the list or map to open its details and received path; click empty map space to return to the overview.</p>
+<div class="demo-frame"><iframe src="./dashboard/index.html?demo=1" title="Interactive ADS-B dashboard demo using six synthetic aircraft" loading="lazy">
+<p>Your browser can’t show the embedded map. <a href="./dashboard/index.html?demo=1">Open the interactive demo in a new tab</a>.</p>
+</iframe></div>
+<p><a href="./dashboard/index.html?demo=1" target="_blank" rel="noopener">Open the interactive demo in a new tab</a></p>
+<h2>3. Main concepts to know</h2>
+<p><strong>ADS-B</strong> stands for Automatic Dependent Surveillance–Broadcast. In everyday terms, an aircraft figures out where it is using onboard navigation—usually GNSS—and broadcasts that position along with other details. Mode S is the broader transponder protocol: some messages answer interrogations, while Extended Squitter messages are broadcast on their own. My receiver listens for 1090 MHz Extended Squitter (1090ES), not the separate 978 MHz UAT link. <a href="https://www.faa.gov/air_traffic/technology/equipadsb/capabilities/ins_outs" target="_blank" rel="noreferrer">The FAA overview</a> explains the system.</p>
+<p>1090ES uses <strong>pulse-position modulation (PPM)</strong> at 1 Mbit/s. Each message starts with an 8 μs preamble, followed by 56 or 112 data bits. A bit lasts 1 μs; a pulse in its first half means 1, and a pulse in its second half means 0. The DF17 messages I see are the 112-bit ADS-B Extended Squitter format. <a href="https://www.icao.int/safety/acp/prl/ACP-1-ENGLISH/ACP.1.IP.002.1.en.pdf" target="_blank" rel="noreferrer">The ICAO technical description</a> covers the format. Here’s the layout:</p>
+<div class="table-scroll"><table><thead><tr><th scope="col">Bit positions</th><th scope="col">Length</th><th scope="col">Field</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><td>1–5</td><td>5</td><td>DF</td><td>Downlink Format; 17 identifies ADS-B Extended Squitter from a Mode S transponder.</td></tr>
+<tr><td>6–8</td><td>3</td><td>CA</td><td>Transponder capability.</td></tr>
+<tr><td>9–32</td><td>24</td><td>AA</td><td>Aircraft address, commonly called the ICAO address.</td></tr>
+<tr><td>33–88</td><td>56</td><td>ME</td><td>Message field carrying the ADS-B data.</td></tr>
+<tr><td>33–37</td><td>5</td><td>TC</td><td>Type Code, the first five bits of ME. It tells the decoder how to interpret the message.</td></tr>
+<tr><td>89–112</td><td>24</td><td>Parity / CRC</td><td>Error-detection bits checked by the decoder.</td></tr>
+</tbody></table></div>
+<p>The Type Codes tell me what kind of update I’m looking at. These are the ones this project uses most:</p>
+<div class="table-scroll"><table><thead><tr><th scope="col">Type Code</th><th scope="col">Information</th></tr></thead><tbody>
+<tr><td>1–4</td><td>Aircraft identification, such as a callsign.</td></tr>
+<tr><td>9–18</td><td>Airborne position and altitude.</td></tr>
+<tr><td>19</td><td>Airborne velocity, such as speed, track, and vertical rate.</td></tr>
+</tbody></table></div>
+<p>Position has one extra wrinkle: latitude and longitude arrive in <strong>Compact Position Reporting (CPR)</strong> form, not as ordinary decimal coordinates. Each report is marked even or odd. For a global CPR position, the decoder combines a recent even and odd report from the same aircraft. Noise or overlapping transmissions can flip bits, so the decoder checks the CRC and rejects frames that fail. For more detail, see the <a href="https://www.icao.int/safety/acp/prl/ACP-1-ENGLISH/ACP.1.IP.002.1.en.pdf" target="_blank" rel="noreferrer">ICAO description</a> and <a href="https://mode-s.org/1090mhz/" target="_blank" rel="noreferrer">Mode-S.org’s CPR reference</a>.</p>
+<h2>4. Setup</h2>
+<p>I plugged the V4L into my MacBook Air M1 and assembled the dipole with its two elements extending in opposite directions from the base. For software, I used Radioconda and installed GNU Radio, RTL-SDR/OsmoSDR support, <code>gr-adsb</code>, and <code>pyzmq</code> in the same environment.</p>
+<p>Before opening GNU Radio, I checked that the computer could see the dongle and stream samples. There’s a small <code>rtl_test</code> gotcha I’ll explain in the troubleshooting section.</p>
+<div class="post-figure"><figure class="receiver-setup">
+<img src="assets/setup-public.jpg" width="2828" height="2792" loading="lazy" style="display: block; width: 100%; height: auto; border-radius: 18px;" alt="The RTL-SDR Blog V4L receiver connected to a MacBook Air, with the antenna hardware visible in the foreground.">
+<figcaption>My receiver setup: the RTL-SDR plugged into the laptop before starting GNU Radio.</figcaption>
+</figure></div>
+<div class="post-figure"><figure class="terminal-check">
+<img src="assets/rtl-test-terminal.svg" width="1100" height="580" loading="lazy" style="display: block; width: 100%; height: auto; border-radius: 18px;" alt="Sanitized terminal output from rtl_test: it detects one RTL-SDR Blog V4L, finds the Rafael Micro R820T tuner, reports sample streaming at 2,048,000 samples per second, and starts reading asynchronously. The device serial is redacted.">
+<figcaption>The computer sees the dongle and starts a sample stream. <code>rtl_test</code> keeps running; silence after “Reading samples in async mode…” means it has not reported dropped samples. This checks the device and sample stream, not ADS-B decoding. The serial number is hidden.</figcaption>
+</figure></div>
+
+<p>The editable flowgraph is <code>adsb_rx_rtlsdr.grc</code>; GNU Radio Companion generates <code>adsb_rx.py</code> from it.</p>
+<h2>5. Hardware and software: what each part does</h2>
+<p>Here’s how the aircraft broadcast travels through the receiver and dashboard.</p>
+<div class="post-figure"><figure class="signal-journey">
+<picture>
+<source media="(max-width: 640px)" srcset="assets/adsb-signal-journey-mobile.svg">
+<img src="assets/adsb-signal-journey.svg" width="1100" height="520" loading="lazy" style="display: block; width: 100%; height: auto; border-radius: 18px;" alt="Six steps from broadcast to map: aircraft send 1090 MHz PPM bursts; the RTL-SDR streams complex I/Q samples; GNU Radio detects and demodulates the message and checks its CRC; ZeroMQ passes decoded reports; Python filters fresh, plausible position reports and writes JSON; the dashboard maps only the positions received.">
+</picture>
+
+</figure></div>
+<div class="table-scroll"><table><thead><tr><th scope="col">Part</th><th scope="col">Role</th></tr></thead><tbody>
+<tr><td>Dipole antenna</td><td>Picks up radio energy near 1090 MHz.</td></tr>
+<tr><td>RTL-SDR Blog V4L</td><td>Tunes the signal and sends digital I/Q samples to the computer. It receives; it does not decode aircraft messages by itself.</td></tr>
+<tr><td>GNU Radio / Companion</td><td>Moves samples through the flowgraph. Companion edits the graph and generates Python code.</td></tr>
+<tr><td><code>gr-adsb</code> blocks</td><td>Find message bursts, demodulate the bits, check and decode supported Mode S / ADS-B messages.</td></tr>
+<tr><td>ZeroMQ</td><td>Carries decoded messages from GNU Radio to the local Python subscriber.</td></tr>
+<tr><td>Python subscriber</td><td>Groups reports by aircraft, keeps recent data, filters positions, and writes the JSON snapshot.</td></tr>
+<tr><td>Browser dashboard</td><td>Fetches the snapshot and draws aircraft and received paths on a MapLibre map.</td></tr>
+</tbody></table></div>
+<h2>6. Following the flowgraph</h2>
+<p>Now let’s follow one message from the antenna all the way to the map:</p>
+
+<div class="post-figure"><figure class="gnu-flowgraph">
+<img src="assets/GNU-flowchart.png" width="1914" height="928" loading="lazy" style="display: block; width: 100%; height: auto; border-radius: 18px;" alt="The GNU Radio Companion flowgraph: Osmocom Source feeds Complex to Mag², ADS-B Framer, ADS-B Demod, and ADS-B Decoder, then sends decoded messages to a ZeroMQ publisher. Time sinks monitor the signal at two points.">
+<figcaption>The saved GNU Radio Companion flowgraph used by the receiver.</figcaption>
+</figure></div>
+<h3>6.1 Osmocom Source: sample the tuned signal</h3>
+<p>First the source tunes to 1090 MHz and samples at 2 million samples per second (2 MS/s). The saved graph uses 40 dB manual RF gain, plus 20 dB each for IF and baseband gain. That gives two samples for every 1 μs ADS-B bit. I and Q are the signal’s two components; together they describe its changing amplitude and phase. The source also needs the device index or serial for the SDR connected to your computer.</p>
+<h3>6.2 Complex to Mag²: expose pulse energy</h3>
+<p>The source gives us complex I/Q samples. The Mag² block turns each one into a power-like value:</p>
+<pre><code class="language-text">power = I² + Q²</code></pre>
+<p>That makes the short pulses easier to spot. There’s no FFT in this decoder: it reads the pulse pattern over time.</p>
+<div class="post-figure"><figure class="magsq-output">
+<img src="assets/comp2magsq_chart.png" width="1106" height="510" loading="lazy" style="display: block; width: 100%; height: auto; border-radius: 18px;" alt="GNU Radio Complex to Mag² time sink, showing low background power with intermittent narrow signal peaks over roughly 500 microseconds.">
+<figcaption>This is the Mag² output that feeds the framer: mostly low-level background with brief energy peaks. It is a signal diagnostic, not decoded aircraft data.</figcaption>
+</figure></div>
+<h3>6.3 ADS-B Framer: find candidate bursts</h3>
+<p>The framer scans for energy above a threshold, then checks whether the pulse timing looks like the known preamble. If it matches, the framer marks a candidate burst for the demodulator. The threshold isn’t receiver gain: lowering it may reveal weaker bursts, but it can let more noise through too.</p>
+<h3>6.4 ADS-B Demod: recover the bits</h3>
+<p>Once the framer finds a likely burst, the demodulator compares the two halves of each 1 μs bit and decides where the pulse landed. Those decisions become the bit sequence passed to the decoder.</p>
+<div class="post-figure"><figure class="demod-output">
+<img src="assets/output_chart.png" width="1174" height="1252" loading="lazy" style="display: block; width: 100%; max-width: 760px; height: auto; border-radius: 18px;" alt="GNU Radio time sink connected to the ADS-B Demod output. The trace contains signal peaks and a red horizontal reference at the configured 0.0005 threshold.">
+<figcaption>This second time sink is connected to the ADS-B Demod output. The red line is the 0.0005 reference threshold; this is a later processing stage than the Mag² graph above.</figcaption>
+</figure></div>
+<h3>6.5 ADS-B Decoder: validate and interpret a message</h3>
+<p>This is where the bits turn into aircraft information. The decoder checks the CRC, reads fields such as the downlink format and aircraft address, and interprets the Type Code. My graph uses Extended Squitter with error correction set to <code>None</code>, so it doesn’t try to repair failed frames. A CRC-passed message can still lack a usable position: airborne coordinates are CPR-encoded, and the decoder needs compatible reports before it can produce latitude and longitude.</p>
+<div class="post-figure"><figure class="decoder-readout">
+<img src="assets/decoder_output.png" width="1132" height="884" loading="lazy" style="display: block; width: 100%; height: auto; border-radius: 18px;" alt="GNU Radio decoder log: the first DF17 frame fails CRC. The next passes CRC and decodes aircraft address A0AFA5, Type Code 11 airborne position, and altitude 5,000 feet. The log reports valid_lat_lon false and NaN latitude and longitude, with raw CPR values lat 114418 and lon 66435.">
+<figcaption>My actual decoder output. The first DF17 candidate fails CRC; the next passes and decodes an airborne-position message with altitude. `valid_lat_lon: False` and `nan` mean the decoder has no usable coordinates to publish yet.</figcaption>
+</figure></div>
+<h3>6.6 ZeroMQ and Python: pass only fresh positions</h3>
+<p>The decoded message then crosses from GNU Radio to my code over ZeroMQ at <code>tcp://127.0.0.1:5001</code>. <code>aircraft_stream.py</code> subscribes and groups reports by ICAO address. Because the decoder can carry an old latitude and longitude into a later callsign message, my subscriber checks the raw PDU bits and only accepts coordinates from airborne-position reports (DF17/18, TC 9–18):</p>
+<pre><code class="language-python">frame_type = mode_s_df_and_type_code(pdu)
+is_airborne_position = (
+    frame_type is not None
+    and frame_type[0] in {17, 18}
+    and frame_type[1] in range(9, 19)
+)
+
+lat = finite_number(metadata.get(&quot;latitude&quot;)) if is_airborne_position else None
+lon = finite_number(metadata.get(&quot;longitude&quot;)) if is_airborne_position else None</code></pre>
+<p>That way a callsign update can refresh the aircraft details without pretending the plane’s position was just updated. The subscriber also rejects implausible short-interval jumps, keeps up to 500 track points per aircraft, and starts a separate visible segment after a gap over 120 seconds. These checks help keep wild lines off the map, though no filter can guarantee every coordinate is right.</p>
+<p>The subscriber keeps state in memory and safely replaces <code>aircraft_snapshot_live.json</code> as updates arrive. The dashboard fetches that file every 1.5 seconds. I initially sketched a SQLite database and local API, but the current build doesn’t have either; persistent storage can come later.</p>
+<h3>6.7 Dashboard: map observations</h3>
+<p>The browser draws each aircraft as a small plane silhouette. With two recent positions, the icon points along the direction it’s moving; with only one, it can use the reported heading. Select a plane to see its details and path. Missing fields show <code>N/A</code>. I leave out model, origin, and destination because this decoder doesn’t provide them. The displayed distance and duration describe what my receiver observed, not the aircraft’s whole trip.</p>
+<h2>7. Problems I faced while building</h2>
+<details class="post-details">
+<summary>Things that broke along the way (open for fixes)</summary>
+<h3>“No E4000 tuner found” from <code>rtl_test -t</code></h3>
+<p>The dongle was detected and reported a Rafael Micro tuner, but <code>rtl_test -t</code> complained that it couldn’t find an E4000. It turns out <code>-t</code> runs an E4000-specific benchmark. For a general streaming check, I ran <code>rtl_test</code> without the flag and stopped it with Control-C.</p>
+<h3>Flat graph, small bursts, and the detection threshold</h3>
+<p>My main time sink stayed near zero even though the Mag² graph showed little bursts of energy. The threshold started at <code>10m</code> (0.01 in GNU Radio notation); I lowered it to <code>0.0002</code> while tuning. The saved flowgraph now defaults to <code>0.0005</code>. Lowering the threshold doesn’t amplify anything—it just lets the framer consider weaker candidates—so I watched for decoded messages too.</p>
+<h3>PMT rejected a NumPy float; NumPy rejected <code>np.NaN</code></h3>
+<p>The framer stopped on <code>ValueError: can&#x27;t convert &lt;class &#x27;numpy.float32&#x27;&gt; type to pmt</code>. It was passing a NumPy scalar where PMT expected a regular Python float. This conversion fixed that local package error:</p>
+<pre><code class="language-python">pmt.to_pmt((&quot;SOB&quot;, float(snr)))</code></pre>
+<p>Then the installed decoder hit another compatibility issue: NumPy 2 removed <code>np.NaN</code>. Changing it to <code>np.nan</code> fixed that one. Both edits live in my local Radioconda package; they aren’t tracked as project patches yet.</p>
+<h3>Companion froze and the terminal was hard to read</h3>
+<p>Running the generated <code>adsb_rx.py</code> from its own Terminal kept the logs visible. I set the decoder print level to <code>None</code> to quiet the debug flood, then added <code>start_flight_tracker.command</code> so I could start the subscriber, flowgraph, and web server together.</p>
+<h3>Implausible map jumps</h3>
+<p>I traced the huge jumps to a coordinate sanity check in <code>gr-adsb</code> that compared latitude twice and never checked longitude. There’s now a project patch for that. The subscriber also checks whether nearby points imply an impossible speed, and the dashboard breaks the line after long gaps.</p>
+</details>
+<h2>8. What I learned</h2>
+<p>The biggest thing I learned is to check each stage separately. A visible dongle doesn’t mean a working receiver; signal energy doesn’t mean a valid frame; and a valid frame may not include a position.</p>
+<p>GNU Radio gave me a way to learn from existing DSP and ADS-B blocks without writing a decoder from scratch. My code picks up after those blocks and turns their output into a tracker I can shape myself.</p>
+<h2>9. Running the project</h2>
+<p>To run it live, point <code>FLIGHT_TRACKER_PYTHON</code> in <code>.flight-tracker.env</code> at the Python executable in your GNU Radio environment, then launch:</p>
+<pre><code class="language-sh">cp .flight-tracker.env.example .flight-tracker.env
+# Edit FLIGHT_TRACKER_PYTHON in .flight-tracker.env
+./start_flight_tracker.command</code></pre>
+<p>The launcher starts the subscriber, flowgraph, and local web server, then opens the dashboard for you. Keep its Terminal window open; press Control-C there when you’re done. A live setup on another computer needs the SDR, GNU Radio, compatible <code>gr-adsb</code> blocks, and Python dependencies.</p>
+<h2>10. References</h2>
+<ul><li><a href="https://www.faa.gov/air_traffic/technology/equipadsb/capabilities/ins_outs" target="_blank" rel="noreferrer">FAA: ADS-B In and Out</a></li><li><a href="https://www.faa.gov/documentlibrary/media/advisory_circular/ac_20-165b.pdf" target="_blank" rel="noreferrer">FAA: Advisory Circular 20-165B</a></li><li><a href="https://www.icao.int/safety/acp/prl/ACP-1-ENGLISH/ACP.1.IP.002.1.en.pdf" target="_blank" rel="noreferrer">ICAO: ADS-B technical information</a></li><li><a href="https://wiki.gnuradio.org/index.php?title=Your_First_Flowgraph" target="_blank" rel="noreferrer">GNU Radio: Your First Flowgraph</a></li><li><a href="https://github.com/mhostetter/gr-adsb" target="_blank" rel="noreferrer"><code>gr-adsb</code>: GNU Radio blocks for ADS-B</a></li><li><a href="https://mode-s.org/1090mhz/" target="_blank" rel="noreferrer">The 1090 MHz Riddle: Mode S and ADS-B technical reference</a></li></ul>
+        </div>
+        <footer class="blog-post-footer">
+          <a href="../../blogs/">All blogs</a>
+          <a href="../../index.html#blog">Featured blogs</a>
+        </footer>
+      </article>
+    </main>
+  </body>
+</html>

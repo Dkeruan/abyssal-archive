@@ -26,8 +26,13 @@ let sceneGeneration = 0;
 const surfaceLightInput = document.querySelector("[data-surface-light-time]");
 const surfaceLightReadout = document.querySelector("[data-surface-light-readout]");
 let surfaceDayPhase = surfaceLightInput
-  ? Math.max(0, Math.min(1, (Number(surfaceLightInput.value) - 6) / 12))
-  : 5 / 6;
+  ? Math.max(0, Math.min(1, Number(surfaceLightInput.value) / 24))
+  : 2 / 3;
+
+function smoothUnit(start, end, value) {
+  const t = Math.max(0, Math.min(1, (value - start) / Math.max(0.0001, end - start)));
+  return t * t * (3 - 2 * t);
+}
 let currentChapter = "";
 let chapterStatusFrame = 0;
 let previousScrollY = window.scrollY;
@@ -36,36 +41,46 @@ const keyboardFocusedProjects = new Set();
 const projectPointerPositions = new Map();
 
 function formatSurfaceTime(value) {
-  const hour = Math.floor(value);
-  const minute = Math.round((value - hour) * 60);
+  const totalMinutes = Math.max(0, Math.round(value * 60));
+  const hour = Math.floor(totalMinutes / 60);
+  const minute = totalMinutes % 60;
   const hour12 = hour % 12 || 12;
   return `${hour12}:${String(minute).padStart(2, "0")} ${hour >= 12 ? "PM" : "AM"}`;
 }
 
-function blendRgb(start, end, amount) {
-  const channel = (index) => Math.round(start[index] + (end[index] - start[index]) * amount);
-  return `rgb(${channel(0)} ${channel(1)} ${channel(2)})`;
+function surfaceLighting(phase) {
+  const sunAltitude = Math.sin(phase * Math.PI * 2 - Math.PI / 2);
+  const daylight = smoothUnit(0, 0.32, sunAltitude);
+  const night = 1 - smoothUnit(-0.34, -0.02, sunAltitude);
+  return { daylight, night, twilight: Math.max(0, 1 - daylight - night) };
 }
 
-function surfaceDaylight(phase) {
-  const sunHeight = Math.sin(Math.PI * phase);
-  const t = Math.max(0, Math.min(1, sunHeight / 0.82));
-  return t * t * (3 - 2 * t);
+function weightedRgbChannels(day, twilight, night, lighting) {
+  return [0, 1, 2].map((index) => Math.round(
+    day[index] * lighting.daylight
+    + twilight[index] * lighting.twilight
+    + night[index] * lighting.night,
+  ));
+}
+
+function weightedRgb(day, twilight, night, lighting) {
+  return `rgb(${weightedRgbChannels(day, twilight, night, lighting).join(" ")})`;
 }
 
 function updateSurfaceTime() {
   if (!surfaceLightInput) return;
   const hour = Number(surfaceLightInput.value);
-  surfaceDayPhase = Math.max(0, Math.min(1, (hour - 6) / 12));
+  surfaceDayPhase = Math.max(0, Math.min(1, hour / 24));
   const label = formatSurfaceTime(hour);
   if (surfaceLightReadout) surfaceLightReadout.value = label;
-  surfaceLightInput.setAttribute("aria-valuetext", label);
-
-  const daylight = surfaceDaylight(surfaceDayPhase);
-  const dusk = Math.pow(Math.max(0, 1 - daylight), 1.15);
-  document.documentElement.style.setProperty("--surface-fallback-sky", blendRgb([39, 59, 69], [107, 74, 79], dusk));
-  document.documentElement.style.setProperty("--surface-fallback-water", blendRgb([16, 34, 48], [34, 31, 43], dusk * 0.72));
-  document.documentElement.style.setProperty("--surface-fallback-glow", `rgba(238, 150, 104, ${(0.04 + dusk * 0.2).toFixed(3)})`);
+  const lighting = surfaceLighting(surfaceDayPhase);
+  const lightLabel = hour < 8 ? "dawn" : hour >= 20 ? "night" : hour >= 18 ? "dusk" : lighting.daylight > 0.66 ? "daylight" : "twilight";
+  surfaceLightInput.setAttribute("aria-valuetext", `${label}, ${lightLabel}`);
+  document.documentElement.style.setProperty("--surface-fallback-sky", weightedRgb([39, 59, 69], [107, 74, 79], [7, 16, 30], lighting));
+  document.documentElement.style.setProperty("--surface-fallback-water", weightedRgb([16, 34, 48], [34, 31, 43], [3, 8, 17], lighting));
+  const glowRgb = weightedRgbChannels([151, 182, 194], [238, 150, 104], [122, 158, 198], lighting);
+  const glowAlpha = 0.035 + lighting.twilight * 0.17 + lighting.night * 0.055;
+  document.documentElement.style.setProperty("--surface-fallback-glow", `rgba(${glowRgb.join(", ")}, ${glowAlpha.toFixed(3)})`);
   sceneController?.setSurfaceTime(surfaceDayPhase);
 }
 

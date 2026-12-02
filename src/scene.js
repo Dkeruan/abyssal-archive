@@ -7,9 +7,11 @@ const smoothstep = (a, b, value) => {
   const t = clamp((value - a) / Math.max(0.0001, b - a));
   return t * t * (3 - 2 * t);
 };
-const surfaceDaylight = (phase) => {
-  const t = clamp(Math.sin(Math.PI * phase) / 0.82);
-  return t * t * (3 - 2 * t);
+const surfaceLighting = (phase) => {
+  const altitude = Math.sin(phase * Math.PI * 2 - Math.PI / 2);
+  const daylight = smoothstep(0, 0.32, altitude);
+  const night = 1 - smoothstep(-0.34, -0.02, altitude);
+  return { daylight, night, twilight: Math.max(0, 1 - daylight - night) };
 };
 const seeded = (seed) => () => {
   let value = (seed += 0x6d2b79f5);
@@ -406,7 +408,7 @@ function makeJellyfish(scale = 1) {
 }
 
 
-function makeCameraTentacle({ side, band, phase, radius, reach = 1 }) {
+function makeCodaTentacle({ side, band, phase, radius, reach = 1, length = 1, opacity = 0.68, club = false }) {
   const longitudinal = 34;
   const radial = 8;
   const positions = new Float32Array((longitudinal + 1) * radial * 3);
@@ -424,11 +426,11 @@ function makeCameraTentacle({ side, band, phase, radius, reach = 1 }) {
   geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
   geometry.setIndex(indices);
   const skin = new THREE.MeshStandardMaterial({
-    color: 0x263439,
+    color: 0x40545b,
     roughness: 0.9,
     metalness: 0,
-    emissive: 0x080e11,
-    emissiveIntensity: 0.12,
+    emissive: 0x263b42,
+    emissiveIntensity: 0.72,
     side: THREE.DoubleSide,
     transparent: true,
     opacity: 0,
@@ -452,12 +454,13 @@ function makeCameraTentacle({ side, band, phase, radius, reach = 1 }) {
   };
 
   function update(progress, time) {
-    const curl = smoothParameter((progress - 0.12) / 0.52);
-    const drift = Math.sin(time * 0.16 + phase) * 0.11;
-    p0.set(side * 5.8, band * 3.65, -14.5);
-    p1.set(side * (4.9 - curl * 0.35), band * (3.2 - curl * 0.28), -10.2);
-    p2.set(side * (2.8 - curl * 1.48) + drift, band * (2.0 - curl * 0.52), -6.2 + curl * 1.25);
-    p3.set(side * (0.88 - curl * 0.47), band * (0.95 - curl * 0.18) + drift, -3.15 + curl * 0.45);
+    const curl = smoothParameter((progress - 0.24) / 0.32);
+    const drift = Math.sin(time * 0.14 + phase) * 0.16;
+    const splay = 1 - curl * 0.17;
+    p0.set(side * 0.62, band * 0.42, -19.2 * length);
+    p1.set(side * (2.25 + drift * 0.35), band * (1.45 + drift * 0.22), -14.8 * length);
+    p2.set(side * (5.25 - curl * 1.45) + drift, band * (3.35 - curl * 0.7), -8.7 * length + curl * 1.15);
+    p3.set(side * (3.35 - curl * 0.95) * splay, band * (2.05 - curl * 0.48) + drift, -3.8 * length + curl * 0.28);
 
     for (let row = 0; row <= longitudinal; row += 1) {
       const t = row / longitudinal;
@@ -477,32 +480,34 @@ function makeCameraTentacle({ side, band, phase, radius, reach = 1 }) {
       helper.set(0, Math.abs(tangent.y) > 0.86 ? 0 : 1, Math.abs(tangent.y) > 0.86 ? 1 : 0);
       normal.crossVectors(tangent, helper).normalize();
       binormal.crossVectors(tangent, normal).normalize();
-      const taperedRadius = Math.max(0.012, radius * Math.pow(1 - t, 0.74));
+      const clubBulge = club ? 1 + 0.82 * Math.exp(-Math.pow((t - 0.91) / 0.055, 2)) : 1;
+      const taperedRadius = Math.max(0.012, radius * Math.pow(1 - t, 0.74) * clubBulge);
+      const travelingSway = Math.sin(time * 0.24 + phase + t * 4.1) * 0.16 * Math.sin(Math.PI * t);
       for (let column = 0; column < radial; column += 1) {
         const angle = (column / radial) * Math.PI * 2;
         const radialAmount = Math.cos(angle) * taperedRadius;
         const binormalAmount = Math.sin(angle) * taperedRadius * 0.76;
         const offset = (row * radial + column) * 3;
-        positions[offset] = center.x + normal.x * radialAmount + binormal.x * binormalAmount;
-        positions[offset + 1] = center.y + normal.y * radialAmount + binormal.y * binormalAmount;
-        positions[offset + 2] = center.z + normal.z * radialAmount + binormal.z * binormalAmount;
+        positions[offset] = center.x + normal.x * radialAmount + binormal.x * (binormalAmount + travelingSway);
+        positions[offset + 1] = center.y + normal.y * radialAmount + binormal.y * (binormalAmount + travelingSway);
+        positions[offset + 2] = center.z + normal.z * radialAmount + binormal.z * (binormalAmount + travelingSway);
       }
     }
     geometry.attributes.position.needsUpdate = true;
     geometry.computeVertexNormals();
-    const arrive = smoothParameter((progress - 0.045) / 0.2);
-    const vanish = 1 - smoothParameter((progress - 0.55) / 0.23);
-    skin.opacity = arrive * vanish * (side < 0 ? 0.76 : 0.66) * reach;
+    const arrive = smoothParameter((progress - 0.1) / 0.2);
+    const vanish = 1 - smoothParameter((progress - 0.61) / 0.17);
+    skin.opacity = arrive * vanish * opacity * reach;
   }
 
   update(0, 0);
   return { mesh, update };
 }
 
-function makeDistantSquidSilhouette(scale = 1) {
+function makeDistantSquidSilhouette(scale = 1, includeArms = true) {
   const group = new THREE.Group();
   const ink = new THREE.MeshBasicMaterial({ color: 0x12202a, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
-  const mantle = new THREE.Mesh(new THREE.SphereGeometry(0.58, 18, 14), ink);
+  const mantle = new THREE.Mesh(new THREE.SphereGeometry(0.58, 32, 22), ink);
   mantle.scale.set(0.62, 1.38, 0.58);
   mantle.rotation.x = 0.18;
   group.add(mantle);
@@ -515,19 +520,21 @@ function makeDistantSquidSilhouette(scale = 1) {
   finShape.quadraticCurveTo(0.75, 0.35, 1.12, 0.53);
   finShape.quadraticCurveTo(0.8, 0.97, 0.26, 0.62);
   finShape.closePath();
-  const fins = new THREE.Mesh(new THREE.ShapeGeometry(finShape, 8), ink);
+  const fins = new THREE.Mesh(new THREE.ShapeGeometry(finShape, 16), ink);
   fins.position.y = 0.1;
   fins.position.z = -0.03;
   group.add(fins);
 
-  for (let index = 0; index < 6; index += 1) {
-    const spread = (index - 2.5) * 0.12;
-    const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(spread * 0.2, -0.6, 0),
-      new THREE.Vector3(spread, -1.15 - (index % 2) * 0.16, -0.05),
-      new THREE.Vector3(spread * 1.65, -1.8 - (index % 3) * 0.12, -0.16),
-    ]);
-    group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 0.032, 5, false), ink));
+  if (includeArms) {
+    for (let index = 0; index < 6; index += 1) {
+      const spread = (index - 2.5) * 0.12;
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(spread * 0.2, -0.6, 0),
+        new THREE.Vector3(spread, -1.15 - (index % 2) * 0.16, -0.05),
+        new THREE.Vector3(spread * 1.65, -1.8 - (index % 3) * 0.12, -0.16),
+      ]);
+      group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 0.032, 5, false), ink));
+    }
   }
   group.scale.setScalar(scale);
   group.userData.ink = ink;
@@ -837,15 +844,6 @@ function buildAbyssalHabitat(scene, reduced = false) {
   group.position.set(0, -53.5, -60);
   scene.add(group);
   const rand = seeded(8216);
-  const sedimentMat = material(0x465a5e, { roughness: 0.97, emissive: 0x1b3034, emissiveIntensity: 0.4 });
-  for (let i = 0; i < (reduced ? 14 : 23); i += 1) {
-    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.34 + rand() * 0.85, 0), sedimentMat);
-    rock.position.set((rand() - 0.5) * 42, 0.4 + rand() * 0.32, 12 - rand() * 23);
-    rock.scale.y = 0.24 + rand() * 0.4;
-    rock.rotation.set(rand(), rand(), rand());
-    group.add(rock);
-  }
-
   const seaPenMat = material(0x4f828a, { emissive: 0x24515a, emissiveIntensity: 0.5, roughness: 0.72 });
   const seaPenAccent = material(0x91c7c7, { emissive: 0x4b8489, emissiveIntensity: 0.72 });
   for (let plant = 0; plant < (reduced ? 3 : 5); plant += 1) {
@@ -875,6 +873,7 @@ function buildAbyssalHabitat(scene, reduced = false) {
   }
   cucumber.position.set(1.25, 0.05, -7);
   group.add(cucumber);
+
   return group;
 }
 
@@ -920,18 +919,35 @@ export function createOceanScene(canvas, { onChapterChange } = {}) {
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(0x06151d, 0.018);
   const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 230);
-  let surfaceDayTarget = 5 / 6;
+  const initialSurfaceHour = Number(document.querySelector("[data-surface-light-time]")?.value ?? 16);
+  let surfaceDayTarget = clamp(initialSurfaceHour / 24);
   let surfaceDayCurrent = surfaceDayTarget;
   let lastSceneUpdateAt = 0;
   const dawnLightColor = new THREE.Color(0xffa675);
   const middayLightColor = new THREE.Color(0xe5f1f5);
   const dawnAmbientColor = new THREE.Color(0x9a8279);
   const middayAmbientColor = new THREE.Color(0x91bac2);
+  const twilightAmbientColor = new THREE.Color(0x756879);
+  const nightAmbientColor = new THREE.Color(0x33445c);
   const surfaceSunDirection = new THREE.Vector3();
+  const surfaceMoonVector = new THREE.Vector3();
   const getSurfaceSunDirection = (phase, target = new THREE.Vector3()) => {
-    const azimuth = mix(-0.42, 0.42, phase);
-    const daylight = Math.sin(Math.PI * phase);
-    const elevation = 0.08 + daylight * 0.5;
+    const orbit = phase * Math.PI * 2;
+    const azimuth = Math.sin(orbit) * 0.42;
+    const altitude = Math.sin(orbit - Math.PI / 2);
+    const elevation = altitude * 0.58;
+    return target.set(
+      Math.sin(azimuth) * Math.cos(elevation),
+      Math.sin(elevation),
+      -Math.cos(azimuth) * Math.cos(elevation),
+    ).normalize();
+  };
+  const getSurfaceMoonDirection = (phase, target = new THREE.Vector3()) => {
+    const orbit = phase * Math.PI * 2;
+    const azimuth = Math.sin(orbit) * 0.42;
+    const altitude = Math.sin(orbit - Math.PI / 2);
+    // Keep the illustrative full moon low enough to remain in the hero view.
+    const elevation = -altitude * 0.31;
     return target.set(
       Math.sin(azimuth) * Math.cos(elevation),
       Math.sin(elevation),
@@ -939,7 +955,6 @@ export function createOceanScene(canvas, { onChapterChange } = {}) {
     ).normalize();
   };
   const skyRadianceGlsl = `
-    const float PI = 3.14159265;
     float skyHash21(vec2 p) {
       p = fract(p * vec2(123.34, 456.21));
       p += dot(p, p + 45.32);
@@ -955,29 +970,25 @@ export function createOceanScene(canvas, { onChapterChange } = {}) {
         local.y
       );
     }
-    vec3 surfaceSunDirection(float dayPhase) {
-      float phase = clamp(dayPhase, 0.0, 1.0);
-      float azimuth = mix(-0.42, 0.42, phase);
-      float daylight = sin(PI * phase);
-      float elevation = 0.08 + daylight * 0.5;
-      return normalize(vec3(sin(azimuth) * cos(elevation), sin(elevation), -cos(azimuth) * cos(elevation)));
-    }
-    float surfaceDaylight(float dayPhase) {
-      float sunHeight = sin(PI * clamp(dayPhase, 0.0, 1.0));
-      return smoothstep(0.0, 0.82, sunHeight);
-    }
-    vec3 sampleSkyRadiance(vec3 direction, float time, float dayPhase) {
+    vec3 sampleSkyRadiance(vec3 direction, float time, float daylight, float twilight, float night, vec3 sunDirection, vec3 moonDirection) {
       direction = normalize(direction);
       float height = clamp(direction.y, -1.0, 1.0);
-      float daylight = surfaceDaylight(dayPhase);
-      float twilight = pow(max(0.0, 1.0 - daylight), 1.15);
-      vec3 horizon = mix(vec3(0.15, 0.3, 0.37), vec3(0.4, 0.22, 0.17), twilight);
-      vec3 zenith = mix(vec3(0.025, 0.076, 0.12), vec3(0.08, 0.065, 0.094), twilight);
+      vec3 horizon = vec3(0.15, 0.3, 0.37) * daylight
+        + vec3(0.4, 0.22, 0.17) * twilight
+        + vec3(0.018, 0.039, 0.075) * night;
+      vec3 zenith = vec3(0.025, 0.076, 0.12) * daylight
+        + vec3(0.08, 0.065, 0.094) * twilight
+        + vec3(0.0035, 0.009, 0.024) * night;
       vec3 sky = mix(horizon, zenith, pow(max(height, 0.0), 0.62));
-      vec3 deepHorizon = mix(vec3(0.012, 0.045, 0.058), vec3(0.035, 0.034, 0.048), twilight);
+      vec3 deepHorizon = vec3(0.012, 0.045, 0.058) * daylight
+        + vec3(0.035, 0.034, 0.048) * twilight
+        + vec3(0.004, 0.011, 0.026) * night;
       vec3 belowHorizon = mix(horizon, deepHorizon, smoothstep(0.0, 1.0, -height));
       sky = mix(belowHorizon, sky, smoothstep(-0.035, 0.035, height));
-      sky += mix(vec3(0.19, 0.19, 0.16), vec3(0.38, 0.22, 0.16), twilight) * exp(-abs(height) * 20.0) * 0.17;
+      vec3 horizonTint = vec3(0.19, 0.19, 0.16) * daylight
+        + vec3(0.38, 0.22, 0.16) * twilight
+        + vec3(0.045, 0.085, 0.14) * night;
+      sky += horizonTint * exp(-abs(height) * 20.0) * 0.17;
 
       vec2 cloudUv = vec2(atan(direction.z, direction.x) * 7.2 + time * 0.018, height * 20.0);
       float cloudWarp = skyNoise(cloudUv * 0.58 + vec2(2.3, -time * 0.004)) - 0.5;
@@ -989,21 +1000,40 @@ export function createOceanScene(canvas, { onChapterChange } = {}) {
         * smoothstep(0.035, 0.14, height)
         * (1.0 - smoothstep(0.42, 0.76, height));
       float cloudUnderside = smoothstep(0.44, 0.53, cloudNoise) * (1.0 - smoothstep(0.57, 0.7, cloudNoise));
-      vec3 cloudLight = mix(vec3(0.44, 0.55, 0.59), vec3(0.6, 0.39, 0.32), twilight);
-      sky = mix(sky, cloudLight, cloudBand * 0.28);
+      vec3 cloudLight = vec3(0.44, 0.55, 0.59) * daylight
+        + vec3(0.6, 0.39, 0.32) * twilight
+        + vec3(0.055, 0.085, 0.13) * night;
+      sky = mix(sky, cloudLight, cloudBand * mix(0.28, 0.22, night));
       sky -= vec3(0.055, 0.06, 0.052) * cloudUnderside * cloudBand * 0.34;
 
-      vec3 sunDirection = surfaceSunDirection(dayPhase);
       float sunAlignment = max(dot(direction, sunDirection), 0.0);
-      vec3 sunColor = mix(vec3(0.82, 0.53, 0.37), vec3(0.92, 0.94, 0.9), 1.0 - twilight);
-      float sunHalo = pow(sunAlignment, mix(290.0, 170.0, twilight)) * mix(0.055, 0.1, twilight);
+      vec3 sunColor = vec3(0.92, 0.94, 0.9) * daylight + vec3(0.82, 0.53, 0.37) * twilight;
+      float sunPresence = daylight + twilight * 0.74;
+      float sunHalo = pow(sunAlignment, mix(290.0, 170.0, twilight)) * mix(0.055, 0.1, twilight) * sunPresence;
       float sunEdge = mix(0.99992, 0.99972, twilight);
-      float sunDisk = smoothstep(sunEdge, min(0.99998, sunEdge + 0.00006), sunAlignment) * mix(0.32, 0.46, twilight);
-      sky += sunColor * sunHalo + sunColor * sunDisk;
+      float sunDisk = smoothstep(sunEdge, min(0.99998, sunEdge + 0.00006), sunAlignment) * mix(0.32, 0.46, twilight) * sunPresence;
+      sky += sunColor * (sunHalo + sunDisk);
+
+      // A camera-facing full-moon cue keeps the night light in the opening
+      // composition. It does not track lunar phase, date, or real ephemerides.
+      float moonAlignment = max(dot(direction, moonDirection), 0.0);
+      float moonHalo = pow(moonAlignment, 205.0) * 0.075 * night;
+      float moonDisk = smoothstep(0.99972, 0.99991, moonAlignment) * 0.13 * night;
+      sky += vec3(0.66, 0.77, 0.95) * (moonHalo + moonDisk);
       return sky;
     }
   `;
-  const skyUniforms = { uTime: { value: 0 }, uAlpha: { value: 1 }, uDayPhase: { value: surfaceDayCurrent } };
+  const initialLighting = surfaceLighting(surfaceDayCurrent);
+  getSurfaceSunDirection(surfaceDayCurrent, surfaceSunDirection);
+  getSurfaceMoonDirection(surfaceDayCurrent, surfaceMoonVector);
+  const surfaceLightingUniforms = {
+    uDaylight: { value: initialLighting.daylight },
+    uTwilight: { value: initialLighting.twilight },
+    uNight: { value: initialLighting.night },
+    uSunDirection: { value: surfaceSunDirection },
+    uMoonDirection: { value: surfaceMoonVector },
+  };
+  const skyUniforms = { uTime: { value: 0 }, uAlpha: { value: 1 }, ...surfaceLightingUniforms };
   const surfaceSky = new THREE.Mesh(
     new THREE.SphereGeometry(180, 40, 24, 0, Math.PI * 2, 0, Math.PI),
     new THREE.ShaderMaterial({
@@ -1021,11 +1051,15 @@ export function createOceanScene(canvas, { onChapterChange } = {}) {
       fragmentShader: `
         uniform float uTime;
         uniform float uAlpha;
-        uniform float uDayPhase;
+        uniform float uDaylight;
+        uniform float uTwilight;
+        uniform float uNight;
+        uniform vec3 uSunDirection;
+        uniform vec3 uMoonDirection;
         varying vec3 vDirection;
         ${skyRadianceGlsl}
         void main() {
-          vec3 sky = sampleSkyRadiance(vDirection, uTime, uDayPhase);
+          vec3 sky = sampleSkyRadiance(vDirection, uTime, uDaylight, uTwilight, uNight, uSunDirection, uMoonDirection);
           gl_FragColor = vec4(sky, uAlpha);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -1038,7 +1072,7 @@ export function createOceanScene(canvas, { onChapterChange } = {}) {
   const oceanAmbient = new THREE.HemisphereLight(0x91bac2, 0x061116, 1.02);
   scene.add(oceanAmbient);
   const surfaceLight = new THREE.DirectionalLight(0xd7d2bd, 2.05);
-  surfaceLight.position.copy(getSurfaceSunDirection(surfaceDayCurrent, surfaceSunDirection).multiplyScalar(10));
+  surfaceLight.position.copy(surfaceSunDirection).multiplyScalar(10);
   scene.add(surfaceLight.target);
   scene.add(surfaceLight);
   const abyssalFill = new THREE.PointLight(0x4b8b91, 1.5, 34, 2);
@@ -1056,7 +1090,7 @@ export function createOceanScene(canvas, { onChapterChange } = {}) {
     uTime: { value: 0 },
     uDepth: { value: 0 },
     uSurfaceAlpha: { value: 1 },
-    uDayPhase: { value: surfaceDayCurrent },
+    ...surfaceLightingUniforms,
     uWaterDetail: { value: createWaterDetailTexture() },
   };
   const surfaceWaves = [
@@ -1122,7 +1156,11 @@ export function createOceanScene(canvas, { onChapterChange } = {}) {
       uniform float uTime;
       uniform float uDepth;
       uniform float uSurfaceAlpha;
-      uniform float uDayPhase;
+      uniform float uDaylight;
+      uniform float uTwilight;
+      uniform float uNight;
+      uniform vec3 uSunDirection;
+      uniform vec3 uMoonDirection;
       uniform sampler2D uWaterDetail;
       varying vec3 vWorld;
       varying float vWave;
@@ -1145,10 +1183,15 @@ export function createOceanScene(canvas, { onChapterChange } = {}) {
       }
       void main() {
         float depth = clamp(uDepth, 0.0, 1.0);
-        float daylight = surfaceDaylight(uDayPhase);
-        float twilight = pow(max(0.0, 1.0 - daylight), 1.15);
-        vec3 surface = mix(vec3(0.026, 0.069, 0.094), vec3(0.091, 0.064, 0.071), twilight);
-        vec3 shelf = mix(vec3(0.038, 0.106, 0.14), vec3(0.11, 0.08, 0.087), twilight);
+        float daylight = uDaylight;
+        float twilight = uTwilight;
+        float night = uNight;
+        vec3 surface = vec3(0.026, 0.069, 0.094) * daylight
+          + vec3(0.091, 0.064, 0.071) * twilight
+          + vec3(0.005, 0.014, 0.029) * night;
+        vec3 shelf = vec3(0.038, 0.106, 0.14) * daylight
+          + vec3(0.11, 0.08, 0.087) * twilight
+          + vec3(0.008, 0.023, 0.041) * night;
         vec3 twilightWater = vec3(0.016, 0.063, 0.091);
         vec3 midnight = vec3(0.006, 0.023, 0.038);
         vec3 abyss = vec3(0.018, 0.045, 0.053);
@@ -1183,21 +1226,26 @@ export function createOceanScene(canvas, { onChapterChange } = {}) {
         float facing = clamp(abs(dot(detailNormal, viewDirection)), 0.0, 1.0);
         float fresnel = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
         vec3 reflectedDirection = normalize(reflect(-viewDirection, detailNormal));
-        vec3 reflectedSky = sampleSkyRadiance(reflectedDirection, uTime, uDayPhase);
+        vec3 reflectedSky = sampleSkyRadiance(reflectedDirection, uTime, uDaylight, uTwilight, uNight, uSunDirection, uMoonDirection);
         float crest = smoothstep(0.02, 0.5, vWave + (broadReflection - 0.5) * 0.34);
         float glintVariation = reflectionBreakup * 0.47 + brokenReflection * 0.27 + fineLuma * 0.26;
         float glintMask = mix(0.08, 0.88, smoothstep(0.18, 0.82, glintVariation));
-        vec3 lightDirection = surfaceSunDirection(uDayPhase);
-        vec3 halfVector = normalize(lightDirection + viewDirection);
-        float specular = pow(max(dot(detailNormal, halfVector), 0.0), 42.0) * glintMask;
+        vec3 sunHalfVector = normalize(uSunDirection + viewDirection);
+        vec3 moonHalfVector = normalize(uMoonDirection + viewDirection);
+        float sunSpecular = pow(max(dot(detailNormal, sunHalfVector), 0.0), 42.0) * glintMask * (daylight + twilight * 0.52);
+        float moonSpecular = pow(max(dot(detailNormal, moonHalfVector), 0.0), 42.0) * glintMask * night * 0.14;
         float trough = 1.0 - smoothstep(-0.36, 0.1, vWave);
         float broadLight = (broadReflection - 0.48) * 0.12 + (vWave * 0.1);
         vec3 color = base + vec3(broadLight * 0.58, broadLight, broadLight * 1.05) * (1.0 - depth * 0.72);
         color *= 1.0 - trough * 0.3;
         color = mix(color, reflectedSky, (0.075 + fresnel * 0.68) * surfaceGlint);
-        vec3 sunTint = mix(vec3(1.0, 0.61, 0.42), vec3(0.78, 0.89, 0.96), 1.0 - twilight);
-        color += sunTint * specular * surfaceGlint * 0.78;
-        color += mix(vec3(0.23, 0.16, 0.15), vec3(0.19, 0.27, 0.25), 1.0 - twilight) * glintMask * crest * surfaceGlint * 0.42;
+        vec3 sunTint = vec3(0.78, 0.89, 0.96) * daylight + vec3(1.0, 0.61, 0.42) * twilight;
+        color += sunTint * sunSpecular * surfaceGlint * 0.78;
+        color += vec3(0.65, 0.76, 0.94) * moonSpecular * surfaceGlint * 0.52;
+        vec3 crestTint = vec3(0.19, 0.27, 0.25) * daylight
+          + vec3(0.23, 0.16, 0.15) * twilight
+          + vec3(0.075, 0.12, 0.2) * night;
+        color += crestTint * glintMask * crest * surfaceGlint * (0.42 * daylight + 0.28 * twilight + 0.12 * night);
         color += vec3(0.045, 0.09, 0.095) * fresnel * surfaceGlint;
         float farWater = 1.0 - smoothstep(-108.0, -14.0, vWorld.z);
         color = mix(color, vec3(0.012, 0.034, 0.049), farWater * 0.42 * surfaceGlint);
@@ -1307,22 +1355,40 @@ export function createOceanScene(canvas, { onChapterChange } = {}) {
   }
 
   const angler = makeAnglerfish();
-  angler.position.set(2.2, -50, -56);
+  angler.position.set(-2.1, -50, -56);
+  angler.userData.baseX = angler.position.x;
   angler.scale.setScalar(1.02);
   scene.add(angler);
   fauna.push({ object: angler, kind: "angler", baseOpacity: 0.9 });
 
 
   const abyssalHabitat = buildAbyssalHabitat(scene, mobile);
-  const cameraTentacles = [
-    makeCameraTentacle({ side: -1, band: 1, phase: 0.35, radius: 0.28, reach: 0.84 }),
-    makeCameraTentacle({ side: 1, band: -1, phase: 1.8, radius: 0.34, reach: 1 }),
-    makeCameraTentacle({ side: -1, band: -1, phase: 2.9, radius: 0.22, reach: 0.66 }),
-    makeCameraTentacle({ side: 1, band: 1, phase: 4.1, radius: 0.25, reach: 0.78 }),
-  ];
+  // Eight arms radiate from the mantle; two longer, slimmer feeding tentacles
+  // end in restrained clubs. The arrangement stays in world space so the
+  // camera's pass creates real parallax rather than a camera-facing overlay.
+  const codaTentacles = Array.from({ length: 8 }, (_, index) => {
+    const angle = (index / 8) * Math.PI * 2 - Math.PI / 2;
+    return makeCodaTentacle({
+      side: Math.cos(angle),
+      band: Math.sin(angle),
+      phase: index * 0.77,
+      radius: 0.34 + (index % 3) * 0.035,
+      reach: 0.74 + (index % 3) * 0.045,
+      length: 0.82 + (index % 4) * 0.15,
+      opacity: 0.62,
+    });
+  });
+  codaTentacles.push(
+    makeCodaTentacle({ side: -0.78, band: 0.18, phase: 5.35, radius: 0.19, reach: 0.82, length: 1.2, opacity: 0.66, club: true }),
+    makeCodaTentacle({ side: 0.78, band: -0.18, phase: 6.2, radius: 0.19, reach: 0.82, length: 1.2, opacity: 0.66, club: true }),
+  );
   const tentacleFrame = new THREE.Group();
-  cameraTentacles.forEach(({ mesh }) => tentacleFrame.add(mesh));
-  camera.add(tentacleFrame);
+  codaTentacles.forEach(({ mesh }) => tentacleFrame.add(mesh));
+  const codaCreature = makeDistantSquidSilhouette(1.35, false);
+  codaCreature.position.set(0, 0, -21.5);
+  codaCreature.rotation.x = -0.1;
+  tentacleFrame.add(codaCreature);
+  scene.add(tentacleFrame);
   const abyssSilhouettes = [
     makeDistantSquidSilhouette(1.25),
     makeDistantSquidSilhouette(0.82),
@@ -1650,10 +1716,10 @@ export function createOceanScene(canvas, { onChapterChange } = {}) {
     midwaterProgress = mix(sectionProgress(bio), sectionProgress(projectCards[0]), 0.55);
     const returnStart = sectionStartProgress(returnSection);
     returnStartProgress = returnStart;
-    const returnTurn = mix(returnStart, 1, 0.14);
-    const returnCoil = mix(returnStart, 1, 0.36);
-    const returnDraw = mix(returnStart, 1, 0.59);
-    const returnSettle = mix(returnStart, 1, 0.8);
+    const returnTurn = mix(returnStart, 1, 0.13);
+    const returnCoil = mix(returnStart, 1, 0.34);
+    const returnDraw = mix(returnStart, 1, 0.58);
+    const returnSettle = mix(returnStart, 1, 0.82);
     const bioBeforeProjects = Boolean(bio && projectsSection && sectionStartProgress(bio) < sectionStartProgress(projectsSection));
     const points = [
       { progress: 0, ...surfacePose },
@@ -1671,15 +1737,28 @@ export function createOceanScene(canvas, { onChapterChange } = {}) {
       makeAnchor(blog, [-0.15, -45, -44], [-0.05, -48, -54]),
       ...(interests ? [makeAnchor(interests, [0.12, -50.5, -50], [0.04, -53.5, -60])] : []),
       { progress: returnStart, position: new THREE.Vector3(0.02, -51.4, -52), target: new THREE.Vector3(0.04, -54.2, -61), roll: 0 },
-      // Final coda: descend away from the last reading chapter, pass the lens
-      // through a quiet tentacle encounter, then settle facing open dark water.
-      { progress: returnTurn, position: new THREE.Vector3(-0.04, -54.5, -57), target: new THREE.Vector3(-0.02, -57.2, -66), roll: -0.002 },
-      { progress: returnCoil, position: new THREE.Vector3(-0.12, -61.5, -69), target: new THREE.Vector3(-0.04, -62.5, -80), roll: -0.012 },
-      { progress: returnDraw, position: new THREE.Vector3(0.12, -68.5, -82), target: new THREE.Vector3(0.08, -69, -95), roll: 0.008 },
-      { progress: returnSettle, position: new THREE.Vector3(0.03, -72, -97), target: new THREE.Vector3(0.01, -72, -110), roll: 0 },
+      // The coda approaches a fixed creature in world space, sweeps gently to
+      // one side while passing its arms, then settles into open dark water.
+      { progress: returnTurn, position: new THREE.Vector3(-0.12, -54.4, -58.5), target: new THREE.Vector3(-0.18, -57.2, -68), roll: -0.006 },
+      { progress: returnCoil, position: new THREE.Vector3(-0.42, -61.1, -70.5), target: new THREE.Vector3(-0.25, -63.5, -82), roll: -0.02 },
+      { progress: returnDraw, position: new THREE.Vector3(0.48, -67.8, -83.5), target: new THREE.Vector3(0.18, -69.2, -96), roll: 0.018 },
+      { progress: returnSettle, position: new THREE.Vector3(0.03, -72, -98), target: new THREE.Vector3(0.01, -72, -111), roll: 0 },
       { progress: 1, position: new THREE.Vector3(-0.02, -72, -101), target: new THREE.Vector3(0, -72, -116), roll: 0 },
     ].sort((a, b) => a.progress - b.progress);
     anchors = points;
+
+    const encounterProgress = mix(returnStart, 1, 0.45);
+    const encounterPose = poseAt(encounterProgress);
+    const encounterForward = encounterPose.target.clone().sub(encounterPose.position).normalize();
+    const encounterRight = new THREE.Vector3().crossVectors(encounterForward, new THREE.Vector3(0, 1, 0)).normalize();
+    const encounterUp = new THREE.Vector3().crossVectors(encounterRight, encounterForward).normalize();
+    const encounterBack = encounterForward.clone().negate();
+    const encounterBasis = new THREE.Matrix4().makeBasis(encounterRight, encounterUp, encounterBack);
+    tentacleFrame.position.copy(encounterPose.position);
+    tentacleFrame.position.addScaledVector(encounterRight, 1.35);
+    tentacleFrame.quaternion.setFromRotationMatrix(encounterBasis);
+    tentacleFrame.rotateY(0.78);
+    tentacleFrame.rotateX(-0.2);
 
     for (const { object, element, baseScale, baseBounds, index } of artifacts) {
       const progress = sectionProgress(element);
@@ -1787,9 +1866,8 @@ export function createOceanScene(canvas, { onChapterChange } = {}) {
     artifactPointerCurrent.lerp(artifactPointerTarget, 0.13);
     pointerCurrent.lerp(pointerTarget, 0.16);
     const depth = clamp((surfacePose.position.y - pose.position.y) / (surfacePose.position.y - deepPose.position.y));
-    const daylight = surfaceDaylight(surfaceDayCurrent);
-    const sunHeight = Math.sin(Math.PI * surfaceDayCurrent);
-    const twilight = Math.pow(Math.max(0, 1 - daylight), 1.15);
+    const lighting = surfaceLighting(surfaceDayCurrent);
+    const { daylight, twilight, night } = lighting;
     const pointerSignal = pointerActive && !coarsePointer ? 1 : 0;
     const cursorReveal = pointerSignal * smoothstep(0.08, 0.22, depth);
     const flashlightCodaFade = 1 - smoothstep(0.12, 0.72, codaProgress);
@@ -1819,18 +1897,21 @@ export function createOceanScene(canvas, { onChapterChange } = {}) {
     const abyssZone = smoothstep(0.76, 0.94, depth);
     waterUniforms.uTime.value = nowTime;
     waterUniforms.uDepth.value = depth;
-    waterUniforms.uDayPhase.value = surfaceDayCurrent;
     skyUniforms.uTime.value = nowTime;
-    skyUniforms.uDayPhase.value = surfaceDayCurrent;
+    surfaceLightingUniforms.uDaylight.value = daylight;
+    surfaceLightingUniforms.uTwilight.value = twilight;
+    surfaceLightingUniforms.uNight.value = night;
+    getSurfaceSunDirection(surfaceDayCurrent, surfaceSunDirection);
+    getSurfaceMoonDirection(surfaceDayCurrent, surfaceMoonVector);
     skyUniforms.uAlpha.value = 1 - smoothstep(0.018, 0.14, depth);
     // The horizontal sheet represents the waterline. Once the camera descends,
     // fade it away so it cannot read as a flat ceiling across the underwater view.
     waterUniforms.uSurfaceAlpha.value = 1 - smoothstep(0.045, 0.11, depth);
     bubbleMaterial.uniforms.uProgress.value = progress;
     const shelfFade = smoothstep(0.08, 0.3, depth);
-    const twilightFade = smoothstep(0.28, 0.58, depth);
-    const midnightFade = smoothstep(0.57, 0.83, depth);
-    const abyssFade = smoothstep(0.82, 1, depth) * 0.58;
+    const twilightFade = smoothstep(0.32, 0.7, depth);
+    const midnightFade = smoothstep(0.63, 0.9, depth);
+    const abyssFade = smoothstep(0.88, 1, depth) * 0.58;
     const fogSurfaceR = mix(0.055, 0.034, shelfFade);
     const fogSurfaceG = mix(0.105, 0.079, shelfFade);
     const fogSurfaceB = mix(0.125, 0.105, shelfFade);
@@ -1846,24 +1927,32 @@ export function createOceanScene(canvas, { onChapterChange } = {}) {
       mix(mix(fogMidnightG, 0.044, abyssFade), 0.006, codaDarkness),
       mix(mix(fogMidnightB, 0.052, abyssFade), 0.012, codaDarkness),
     );
-    scene.fog.density = mix(0.012, 0.034, smoothstep(0.05, 0.74, depth)) * (1 - abyssZone * 0.28) + codaDarkness * 0.009;
-    getSurfaceSunDirection(surfaceDayCurrent, surfaceSunDirection);
+    scene.fog.density = mix(0.01, 0.03, smoothstep(0.08, 0.9, depth)) * (1 - abyssZone * 0.24) + codaDarkness * 0.009;
     surfaceLight.position.copy(surfaceSunDirection).multiplyScalar(10);
     surfaceLight.color.copy(dawnLightColor).lerp(middayLightColor, daylight);
-    oceanAmbient.color.copy(middayAmbientColor).lerp(dawnAmbientColor, twilight * (1 - smoothstep(0.12, 0.65, depth)));
-    oceanAmbient.intensity = (mix(1.08, 0.34, smoothstep(0.03, 0.82, depth)) + abyssZone * 0.12) * mix(1, 0.34, codaDarkness);
-    surfaceLight.intensity = mix(1.08, 2.3, sunHeight) * (1 - smoothstep(0.05, 0.72, depth));
+    const twilightWeight = twilight * (1 - smoothstep(0.12, 0.65, depth));
+    const nightWeight = night * (1 - smoothstep(0.05, 0.42, depth));
+    oceanAmbient.color.setRGB(
+      middayAmbientColor.r * daylight + twilightAmbientColor.r * twilightWeight + nightAmbientColor.r * nightWeight,
+      middayAmbientColor.g * daylight + twilightAmbientColor.g * twilightWeight + nightAmbientColor.g * nightWeight,
+      middayAmbientColor.b * daylight + twilightAmbientColor.b * twilightWeight + nightAmbientColor.b * nightWeight,
+    );
+    const depthAmbient = mix(1.08, 0.34, smoothstep(0.03, 0.94, depth)) + abyssZone * 0.12;
+    const timeAmbient = daylight + twilight * 0.72 + night * 0.54;
+    oceanAmbient.intensity = depthAmbient * timeAmbient * mix(1, 0.34, codaDarkness);
+    surfaceLight.intensity = (2.3 * daylight + 0.46 * twilight) * (1 - smoothstep(0.05, 0.94, depth)) * mix(1, 0.34, codaDarkness);
     abyssalFill.intensity = 1.5 * abyssZone * (1 - codaDarkness * 0.82);
     const habitatDistance = abyssalHabitat.position.distanceTo(camera.position);
     const habitatRange = 1 - smoothstep(8, 31, habitatDistance);
-    updateOpacity(abyssalHabitat, habitatRange * abyssZone * 0.68);
-    abyssalHabitat.visible = habitatRange * abyssZone > 0.01;
-
-    if (codaProgress < 0.001) {
-      cameraTentacles.forEach(({ mesh }) => { mesh.material.opacity = 0; });
-    } else if (codaProgress < 0.9) {
-      cameraTentacles.forEach(({ update }) => update(codaProgress, nowTime));
-    }
+    const habitatZone = smoothstep(0.64, 0.78, depth) * (1 - smoothstep(0.9, 0.99, depth));
+    const habitatReveal = habitatRange * habitatZone * 0.78;
+    updateOpacity(abyssalHabitat, habitatReveal);
+    abyssalHabitat.visible = habitatReveal > 0.01;
+    codaTentacles.forEach(({ update }) => update(codaProgress, nowTime));
+    const creatureReveal = smoothstep(0.08, 0.3, codaProgress) * (1 - smoothstep(0.43, 0.63, codaProgress));
+    codaCreature.userData.ink.opacity = creatureReveal * 0.38;
+    codaCreature.rotation.y = Math.sin(nowTime * 0.045) * 0.025;
+    codaCreature.position.x = Math.sin(nowTime * 0.035 + 0.4) * 0.18;
     const codaStable = smoothstep(0.65, 0.88, codaProgress);
     abyssSilhouettes.forEach((silhouette, index) => {
       const phase = silhouette.userData.phase;
@@ -1947,7 +2036,7 @@ export function createOceanScene(canvas, { onChapterChange } = {}) {
         object.userData.bellLight.intensity = 0.22 + (pulse - 0.974) * 1.05;
         object.rotation.z = Math.sin(nowTime * 0.18 + object.userData.pulsePhase) * 0.035;
       } else if (kind === "angler") {
-        object.position.x = 2.2 + Math.sin(nowTime * 0.12) * 0.14;
+        object.position.x = object.userData.baseX + Math.sin(nowTime * 0.12) * 0.14;
         object.position.y = -50 + Math.sin(nowTime * 0.21 + object.userData.swimPhase) * 0.12;
         object.rotation.z = Math.sin(nowTime * 0.1 + object.userData.turnPhase) * 0.03;
       }

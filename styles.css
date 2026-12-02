@@ -119,7 +119,6 @@ main { position: relative; z-index: 1; }
 }
 .hero h1 em, .display-heading em { color: var(--glass); font-style: normal; font-weight: 520; }
 .hero-dek { max-width: 35rem; margin: 1.8rem 0 0; color: #d0dae0; font-size: clamp(1rem, 1.35vw, 1.2rem); line-height: 1.6; }
-.hero-actions { display: flex; align-items: center; gap: 2rem; margin-top: 2rem; }
 .surface-light-control {
   position: absolute;
   z-index: 3;
@@ -135,15 +134,17 @@ main { position: relative; z-index: 1; }
   color: var(--muted);
   backdrop-filter: blur(8px);
 }
-.surface-light-heading { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; font: 0.65rem/1.25 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; }
+.surface-light-heading { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; font: 0.7rem/1.25 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; }
 .surface-light-heading output { color: var(--ink); font: inherit; letter-spacing: 0.04em; white-space: nowrap; }
-.surface-light-control input[type="range"] { width: 100%; height: 1.1rem; margin: 0; appearance: none; background: transparent; cursor: ew-resize; }
+.surface-light-control input[type="range"] { width: 100%; height: 2.75rem; margin: 0; appearance: none; background: transparent; cursor: ew-resize; touch-action: pan-y; }
 .surface-light-control input[type="range"]::-webkit-slider-runnable-track { height: 2px; background: linear-gradient(90deg, rgba(255, 178, 124, 0.78), rgba(226, 236, 221, 0.72), rgba(255, 154, 110, 0.78)); }
 .surface-light-control input[type="range"]::-moz-range-track { height: 2px; background: linear-gradient(90deg, rgba(255, 178, 124, 0.78), rgba(226, 236, 221, 0.72), rgba(255, 154, 110, 0.78)); }
 .surface-light-control input[type="range"]::-webkit-slider-thumb { width: 0.72rem; height: 0.72rem; margin-top: -0.27rem; appearance: none; border: 1px solid rgba(246, 239, 220, 0.88); border-radius: 50%; background: #e6c2a3; box-shadow: 0 0 12px rgba(255, 190, 145, 0.26); }
 .surface-light-control input[type="range"]::-moz-range-thumb { width: 0.72rem; height: 0.72rem; border: 1px solid rgba(246, 239, 220, 0.88); border-radius: 50%; background: #e6c2a3; box-shadow: 0 0 12px rgba(255, 190, 145, 0.26); }
 .surface-light-control input[type="range"]:focus-visible { outline: 2px solid var(--signal); outline-offset: 4px; border-radius: 2px; }
-.surface-light-ends { display: flex; justify-content: space-between; font: 0.62rem/1.2 var(--mono); letter-spacing: 0.08em; }
+.surface-light-ends { display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: center; font: 0.72rem/1.2 var(--mono); letter-spacing: 0.06em; }
+.surface-light-ends span:nth-child(2) { justify-self: center; }
+.surface-light-ends span:last-child { justify-self: end; }
 .text-link { display: inline-flex; min-height: 44px; align-items: center; gap: 1rem; padding: 0.45rem 0; border: 0; background: transparent; color: var(--ink); cursor: pointer; font: 0.74rem/1.25 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
 .text-link .arrow { display: inline-grid; width: 2.35rem; aspect-ratio: 1; place-items: center; border: 1px solid var(--line); border-radius: 50%; color: var(--glass); font: 1rem var(--sans); transition: transform 220ms var(--ease-out), background-color 220ms ease, border-color 220ms ease; }
 .text-link-bright { color: var(--signal); }
@@ -356,9 +357,8 @@ main { position: relative; z-index: 1; }
   .hero { min-height: 100svh; padding-top: calc(var(--header-height) + 4.5rem); padding-bottom: 5.3rem; }
   .hero h1 { max-width: 10ch; font-size: clamp(3.25rem, 15vw, 5.4rem); line-height: 0.94; }
   .hero-dek { max-width: 22rem; margin-top: 1.35rem; font-size: 1rem; }
-  .hero-actions { margin-top: 1.5rem; }
   .surface-light-control { right: var(--page-gutter); bottom: 4.7rem; width: min(12.5rem, calc(100vw - var(--page-gutter) * 2)); }
-  .surface-light-heading { font-size: 0.64rem; }
+  .surface-light-heading { font-size: 0.7rem; }
   .hero-bottom { right: auto; bottom: 1.15rem; gap: 0.7rem; font-size: 0.7rem; }
   .hero-bottom-line { width: 2rem; }
   .look-cue { display: none; }

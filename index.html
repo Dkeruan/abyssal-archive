@@ -41,17 +41,14 @@
         <div class="hero-copy">
           <h1 id="hero-title" class="reveal">Hi, I’m<br /><em>Daniel Ruan.</em></h1>
           <p class="hero-dek reveal">A collection of projects, research, and creative experiments.</p>
-          <div class="hero-actions reveal">
-            <a class="text-link text-link-bright" href="#descent"><span>Explore my work</span><span class="arrow" aria-hidden="true">↘</span></a>
-          </div>
         </div>
         <div class="surface-light-control reveal" data-surface-light-control>
           <label class="surface-light-heading" for="surface-light-time">
-            <span>SURFACE LIGHT</span>
+            <span>TIME OF DAY</span>
             <output id="surface-light-readout" for="surface-light-time" data-surface-light-readout>4:00 PM</output>
           </label>
-          <input id="surface-light-time" data-surface-light-time type="range" min="6" max="18" step="0.25" value="16" aria-label="Time of day at the ocean surface" aria-valuetext="4:00 PM" aria-describedby="surface-light-ends" />
-          <span class="surface-light-ends" id="surface-light-ends" aria-hidden="true"><span>DAWN</span><span>DUSK</span></span>
+          <input id="surface-light-time" data-surface-light-time type="range" min="6" max="22" step="0.25" value="16" aria-label="Time of day at the ocean surface, from dawn to night" aria-valuetext="4:00 PM, daylight" aria-describedby="surface-light-ends" />
+          <span class="surface-light-ends" id="surface-light-ends" aria-hidden="true"><span>DAWN</span><span>NOON</span><span>NIGHT</span></span>
         </div>
         <div class="hero-bottom reveal"><span>SCROLL TO DESCEND</span><span class="hero-bottom-line" aria-hidden="true"></span></div>
       </section>

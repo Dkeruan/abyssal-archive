@@ -405,64 +405,6 @@ function makeJellyfish(scale = 1) {
   return group;
 }
 
-function makeKelpStem(parent, x, z, height, phase, rand) {
-  const plant = new THREE.Group();
-  plant.position.set(x, 0, z);
-  const points = [];
-  for (let point = 0; point <= 10; point += 1) {
-    const t = point / 10;
-    points.push(new THREE.Vector3(
-      Math.sin(t * 2.4 + phase) * (0.08 + t * 0.24),
-      t * height,
-      Math.cos(t * 2.1 + phase) * 0.09,
-    ));
-  }
-  const stalkMaterial = material(0x526a56, { roughness: 0.76, emissive: 0x17271b, emissiveIntensity: 0.12 });
-  const stalk = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 28, 0.052, 6, false), stalkMaterial);
-  plant.add(stalk);
-
-  const holdfast = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22 + rand() * 0.08, 1), material(0x394541, { roughness: 0.96, metalness: 0.02 }));
-  holdfast.position.set(0, -0.08, 0);
-  holdfast.scale.set(1.45, 0.55, 1.12);
-  plant.add(holdfast);
-
-  const bladeColors = [0x587653, 0x647d51, 0x466b55, 0x75815a];
-  const blades = [];
-  const bladeCount = 5 + Math.floor(rand() * 3);
-  for (let index = 0; index < bladeCount; index += 1) {
-    const t = 0.18 + (index / bladeCount) * 0.73;
-    const anchor = points[Math.round(t * 10)];
-    const side = index % 2 ? 1 : -1;
-    const bladeLength = 0.62 + rand() * 0.92;
-    const bladeWidth = 0.2 + rand() * 0.16;
-    const shape = new THREE.Shape();
-    shape.moveTo(0, 0);
-    shape.bezierCurveTo(side * bladeWidth * 0.22, bladeLength * 0.26, side * bladeWidth * 0.7, bladeLength * 0.5, side * bladeWidth * 0.48, bladeLength * 0.74);
-    shape.quadraticCurveTo(side * bladeWidth * 0.2, bladeLength * 0.97, 0, bladeLength);
-    shape.quadraticCurveTo(-side * bladeWidth * 0.35, bladeLength * 0.85, -side * bladeWidth * 0.36, bladeLength * 0.61);
-    shape.bezierCurveTo(-side * bladeWidth * 0.46, bladeLength * 0.34, -side * bladeWidth * 0.18, bladeLength * 0.14, 0, 0);
-    const pivot = new THREE.Group();
-    pivot.position.set(anchor.x, anchor.y, anchor.z);
-    pivot.rotation.z = side * (0.34 + rand() * 0.4);
-    pivot.rotation.x = side * (0.12 + rand() * 0.2);
-    const blade = new THREE.Mesh(
-      new THREE.ShapeGeometry(shape, 10),
-      material(bladeColors[Math.floor(rand() * bladeColors.length)], {
-        side: THREE.DoubleSide,
-        roughness: 0.82,
-        emissive: 0x16271a,
-        emissiveIntensity: 0.08,
-      }),
-    );
-    blade.position.x = side * (0.035 + rand() * 0.06);
-    blade.rotation.y = (rand() - 0.5) * 0.25;
-    pivot.add(blade);
-    plant.add(pivot);
-    blades.push({ pivot, phase: phase + index * 0.83, amplitude: 0.035 + rand() * 0.055, base: pivot.rotation.z, baseX: pivot.rotation.x });
-  }
-  parent.add(plant);
-  return { plant, blades };
-}
 
 function makeCameraTentacle({ side, band, phase, radius, reach = 1 }) {
   const longitudinal = 34;
@@ -889,25 +831,11 @@ function createSentimentArtifact() {
   return group;
 }
 
-function buildGround(scene, reduced = false) {
+function buildAbyssalHabitat(scene, reduced = false) {
   const group = new THREE.Group();
-  // Keep the floor in front of the deep camera path; centered behind it, the
-  // wide plane technically existed but read as an empty water column.
+  // Keep a small cluster of deep-water forms near the final route, without a floor plane.
   group.position.set(0, -53.5, -60);
   scene.add(group);
-  const geometry = new THREE.PlaneGeometry(118, 76, 42, 30);
-  const positions = geometry.attributes.position;
-  for (let i = 0; i < positions.count; i += 1) {
-    const x = positions.getX(i);
-    const z = positions.getY(i);
-    const ridge = Math.sin(x * 0.085 + z * 0.04) * 0.36 + Math.sin(z * 0.14 - x * 0.023) * 0.21;
-    positions.setZ(i, ridge);
-  }
-  geometry.computeVertexNormals();
-  const ground = new THREE.Mesh(geometry, material(0x364d52, { roughness: 0.96, side: THREE.DoubleSide, emissive: 0x213f43, emissiveIntensity: 0.7 }));
-  ground.rotation.x = -Math.PI / 2;
-  group.add(ground);
-
   const rand = seeded(8216);
   const sedimentMat = material(0x465a5e, { roughness: 0.97, emissive: 0x1b3034, emissiveIntensity: 0.4 });
   for (let i = 0; i < (reduced ? 14 : 23); i += 1) {
@@ -1113,9 +1041,9 @@ export function createOceanScene(canvas, { onChapterChange } = {}) {
   surfaceLight.position.copy(getSurfaceSunDirection(surfaceDayCurrent, surfaceSunDirection).multiplyScalar(10));
   scene.add(surfaceLight.target);
   scene.add(surfaceLight);
-  const floorFill = new THREE.PointLight(0x4b8b91, 1.5, 34, 2);
-  floorFill.position.set(0, -51, -60);
-  scene.add(floorFill);
+  const abyssalFill = new THREE.PointLight(0x4b8b91, 1.5, 34, 2);
+  abyssalFill.position.set(0, -51, -60);
+  scene.add(abyssalFill);
   const diverLightTarget = new THREE.Object3D();
   const flashlightWorldTarget = new THREE.Vector3();
   diverLightTarget.position.set(0, 0, -12);
@@ -1350,78 +1278,6 @@ export function createOceanScene(canvas, { onChapterChange } = {}) {
   const marineSnow = new THREE.Points(particleGeometry, particleMaterial);
   scene.add(marineSnow);
 
-  const shelfGround = new THREE.Group();
-  shelfGround.position.set(0, -13.42, -11);
-  const shelfFloorGeometry = new THREE.PlaneGeometry(72, 64, 30, 28);
-  const shelfFloorPositions = shelfFloorGeometry.attributes.position;
-  for (let index = 0; index < shelfFloorPositions.count; index += 1) {
-    const x = shelfFloorPositions.getX(index);
-    const y = shelfFloorPositions.getY(index);
-    shelfFloorPositions.setZ(index, Math.sin(x * 0.18 + y * 0.06) * 0.18 + Math.cos(y * 0.21 - x * 0.08) * 0.14);
-  }
-  shelfFloorGeometry.computeVertexNormals();
-  shelfFloorGeometry.rotateX(-Math.PI / 2);
-  const shelfFloor = new THREE.Mesh(shelfFloorGeometry, material(0x33403c, { roughness: 0.96, metalness: 0.01, emissive: 0x080e0c, emissiveIntensity: 0.08, side: THREE.DoubleSide }));
-  shelfGround.add(shelfFloor);
-  const shelfRockRand = seeded(8402);
-  for (let index = 0; index < (mobile ? 9 : 15); index += 1) {
-    const rock = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(0.42 + shelfRockRand() * 0.62, 1),
-      material(index % 3 === 0 ? 0x46544c : 0x394943, { roughness: 0.97, metalness: 0.015 }),
-    );
-    rock.position.set((shelfRockRand() - 0.5) * 16, 0.16 + shelfRockRand() * 0.2, (shelfRockRand() - 0.5) * 17);
-    rock.scale.set(1.3 + shelfRockRand() * 0.8, 0.52 + shelfRockRand() * 0.4, 0.9 + shelfRockRand() * 0.6);
-    shelfGround.add(rock);
-  }
-  const shelfCaustics = new THREE.Mesh(
-    new THREE.PlaneGeometry(72, 64),
-    new THREE.ShaderMaterial({
-      uniforms: { uTime: waterUniforms.uTime, uStrength: { value: 0 } },
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      vertexShader: `
-        varying vec2 vUv;
-        void main() {
-          vUv = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: `
-        uniform float uTime;
-        uniform float uStrength;
-        varying vec2 vUv;
-        void main() {
-          vec2 p = vUv * vec2(22.0, 18.0);
-          float t = uTime * 0.11;
-          vec2 warp = vec2(sin(p.y * 0.62 + t), sin(p.x * 0.56 - t * 0.83)) * 0.72;
-          float web = abs(sin(p.x + warp.x) * sin(p.y + warp.y));
-          float caustic = pow(max(0.0, 1.0 - web), 14.0);
-          caustic *= 0.72 + 0.28 * sin(p.x * 0.19 + p.y * 0.23 + t);
-          gl_FragColor = vec4(0.58, 0.83, 0.78, caustic * 0.12 * uStrength);
-        }
-      `,
-      side: THREE.DoubleSide,
-    }),
-  );
-  shelfCaustics.rotation.x = -Math.PI / 2;
-  shelfCaustics.position.y = 0.018;
-  shelfGround.add(shelfCaustics);
-  scene.add(shelfGround);
-
-  const kelpGroup = new THREE.Group();
-  kelpGroup.position.set(0, -13.22, -11);
-  const kelpRand = seeded(441);
-  const kelpBlades = [];
-  for (let stem = 0; stem < (mobile ? 8 : 13); stem += 1) {
-    const side = stem % 2 ? 1 : -1;
-    const x = side * (2.8 + Math.floor(stem / 2) * 1.05);
-    const z = 4 - (stem % 4) * 2.5;
-    const stalk = makeKelpStem(kelpGroup, x, z, 3.7 + kelpRand() * 2.3, kelpRand() * Math.PI * 2, kelpRand);
-    kelpBlades.push(...stalk.blades);
-  }
-  scene.add(kelpGroup);
-
   const fauna = [];
   const shoalCount = mobile ? 7 : 11;
   for (let i = 0; i < shoalCount; i += 1) {
@@ -1457,7 +1313,7 @@ export function createOceanScene(canvas, { onChapterChange } = {}) {
   fauna.push({ object: angler, kind: "angler", baseOpacity: 0.9 });
 
 
-  const groundGroup = buildGround(scene, mobile);
+  const abyssalHabitat = buildAbyssalHabitat(scene, mobile);
   const cameraTentacles = [
     makeCameraTentacle({ side: -1, band: 1, phase: 0.35, radius: 0.28, reach: 0.84 }),
     makeCameraTentacle({ side: 1, band: -1, phase: 1.8, radius: 0.34, reach: 1 }),
@@ -1697,7 +1553,7 @@ export function createOceanScene(canvas, { onChapterChange } = {}) {
     }
     opacityMaterials.set(object, cached);
   }
-  [shelfGround, groundGroup, kelpGroup, ...fauna.map(({ object }) => object), ...artifacts.map(({ object }) => object)].forEach(cacheOpacityMaterials);
+  [abyssalHabitat, ...fauna.map(({ object }) => object), ...artifacts.map(({ object }) => object)].forEach(cacheOpacityMaterials);
 
   scene.add(camera);
   const underwaterCursorGlow = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -1738,6 +1594,8 @@ export function createOceanScene(canvas, { onChapterChange } = {}) {
   let returnStartProgress = 0;
   let pointerActive = false;
   let pointerGlowOpacity = 0;
+  let pointerIdleTimer = 0;
+  const pointerIdleDelay = 420;
   const pointerTarget = new THREE.Vector2(0.5, 0.5);
   const pointerCurrent = new THREE.Vector2(0.5, 0.5);
   let artifactFocusKey = "";
@@ -1932,7 +1790,7 @@ export function createOceanScene(canvas, { onChapterChange } = {}) {
     const daylight = surfaceDaylight(surfaceDayCurrent);
     const sunHeight = Math.sin(Math.PI * surfaceDayCurrent);
     const twilight = Math.pow(Math.max(0, 1 - daylight), 1.15);
-    const pointerSignal = pointerActive ? 1 : coarsePointer ? 0.24 : 0;
+    const pointerSignal = pointerActive && !coarsePointer ? 1 : 0;
     const cursorReveal = pointerSignal * smoothstep(0.08, 0.22, depth);
     const flashlightCodaFade = 1 - smoothstep(0.12, 0.72, codaProgress);
     pointerGlowOpacity = mix(pointerGlowOpacity, cursorReveal * 0.28 * flashlightCodaFade, 1 - Math.exp(-frameDelta * 5.2));
@@ -1955,7 +1813,6 @@ export function createOceanScene(canvas, { onChapterChange } = {}) {
     diverLightTarget.getWorldPosition(flashlightWorldTarget);
     flashlightUniforms.uFlashDirection.value.copy(flashlightWorldTarget).sub(flashlightUniforms.uFlashPosition.value).normalize();
     flashlightUniforms.uFlashStrength.value = pointerGlowOpacity;
-    const shelfZone = smoothstep(0.035, 0.12, depth) * (1 - smoothstep(0.3, 0.44, depth));
     const shoalZone = 1 - smoothstep(0.22, 0.56, depth);
     const twilightZone = smoothstep(0.18, 0.38, depth) * (1 - smoothstep(0.58, 0.78, depth));
     const midnightZone = smoothstep(0.5, 0.68, depth) * (1 - smoothstep(0.84, 0.96, depth));
@@ -1996,30 +1853,11 @@ export function createOceanScene(canvas, { onChapterChange } = {}) {
     oceanAmbient.color.copy(middayAmbientColor).lerp(dawnAmbientColor, twilight * (1 - smoothstep(0.12, 0.65, depth)));
     oceanAmbient.intensity = (mix(1.08, 0.34, smoothstep(0.03, 0.82, depth)) + abyssZone * 0.12) * mix(1, 0.34, codaDarkness);
     surfaceLight.intensity = mix(1.08, 2.3, sunHeight) * (1 - smoothstep(0.05, 0.72, depth));
-    floorFill.intensity = 1.5 * abyssZone * (1 - codaDarkness * 0.82);
-    const shelfDistance = shelfGround.position.distanceTo(camera.position);
-    const shelfRange = 1 - smoothstep(7, 28, shelfDistance);
-    const shelfVisibility = shelfRange * shelfZone;
-    updateOpacity(shelfGround, shelfVisibility * 0.9);
-    shelfGround.visible = shelfVisibility > 0.008;
-    shelfCaustics.material.uniforms.uStrength.value = daylight * sunHeight * shelfVisibility * 0.8;
-    kelpGroup.visible = shelfZone > 0.015;
-    const groundDistance = groundGroup.position.distanceTo(camera.position);
-    const groundZone = abyssZone;
-    const groundRange = 1 - smoothstep(8, 31, groundDistance);
-    updateOpacity(groundGroup, groundRange * groundZone * 0.68);
-    groundGroup.visible = groundRange * groundZone > 0.01;
-
-    const kelpDistance = kelpGroup.position.distanceTo(camera.position);
-    const kelpZone = shelfZone;
-    const kelpRange = 1 - smoothstep(7, 27, kelpDistance);
-    updateOpacity(kelpGroup, kelpRange * kelpZone * 0.56);
-    kelpGroup.visible = kelpZone > 0.015;
-    kelpGroup.rotation.z = Math.sin(nowTime * 0.15) * 0.006;
-    kelpBlades.forEach(({ pivot, phase, amplitude, base, baseX }) => {
-      pivot.rotation.z = base + Math.sin(nowTime * 0.22 + phase) * amplitude;
-      pivot.rotation.x = baseX + Math.sin(nowTime * 0.17 + phase * 0.7) * 0.018;
-    });
+    abyssalFill.intensity = 1.5 * abyssZone * (1 - codaDarkness * 0.82);
+    const habitatDistance = abyssalHabitat.position.distanceTo(camera.position);
+    const habitatRange = 1 - smoothstep(8, 31, habitatDistance);
+    updateOpacity(abyssalHabitat, habitatRange * abyssZone * 0.68);
+    abyssalHabitat.visible = habitatRange * abyssZone > 0.01;
 
     if (codaProgress < 0.001) {
       cameraTentacles.forEach(({ mesh }) => { mesh.material.opacity = 0; });
@@ -2182,10 +2020,19 @@ export function createOceanScene(canvas, { onChapterChange } = {}) {
     const y = clamp(1 - event.clientY / Math.max(1, window.innerHeight));
     pointerTarget.set(x, y);
     pointerActive = true;
+    window.clearTimeout(pointerIdleTimer);
+    pointerIdleTimer = window.setTimeout(() => {
+      pointerActive = false;
+      pointerIdleTimer = 0;
+      scheduleRender();
+    }, pointerIdleDelay);
     scheduleRender();
   };
   const onPointerLeave = () => {
     pointerActive = false;
+    window.clearTimeout(pointerIdleTimer);
+    pointerIdleTimer = 0;
+    scheduleRender();
   };
   const onVisibility = () => {
     pageVisible = !document.hidden && !fieldDialog?.open;
@@ -2247,6 +2094,8 @@ export function createOceanScene(canvas, { onChapterChange } = {}) {
     dispose() {
       running = false;
       if (renderFrame) cancelAnimationFrame(renderFrame);
+      window.clearTimeout(pointerIdleTimer);
+      pointerIdleTimer = 0;
       document.removeEventListener("visibilitychange", onVisibility);
       fieldDialog?.removeEventListener("close", onDialogChange);
       fieldDialog?.removeEventListener("cancel", onDialogChange);
